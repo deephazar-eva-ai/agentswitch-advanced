@@ -18,7 +18,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from eval_harness.results import ResultRow, ResultsFile, ResultsWriter
+from eval_harness.results import ResultRow, ResultsFile, ResultsWriter, not_judged_warning
 
 
 def rows_from(path: Path, suite: Path, instance: str) -> list[ResultRow]:
@@ -65,6 +65,8 @@ def main() -> int:
     print(
         f"{instance}: {passed}/{len(writer.rows)} passed across {len(args.suite)} suite(s); wrote {args.out}"
     )
+    if warning := not_judged_warning(writer.rows):
+        print(warning, file=sys.stderr)
     return 0
 
 

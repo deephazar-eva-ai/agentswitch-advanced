@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from eval_harness.platform import PlatformError, PlatformReader
-from eval_harness.results import ResultRow, ResultsWriter
+from eval_harness.results import ResultRow, ResultsWriter, not_judged_warning
 from eval_harness.scorer import row_for, score_trial
 from eval_harness.settings import HarnessSettings, SettingsMissing, load_settings
 from eval_harness.suite import Suite, load_suite
@@ -50,6 +50,7 @@ async def run_suite(suite: Suite, settings: HarnessSettings, out: Path) -> None:
         except PlatformError as e:
             for row in infrastructure_rows(suite, instance, f"login check failed: {e}"):
                 writer.add(row)
+            warn_if_not_judged(writer.rows)
             return
         for task in suite.tasks:
             try:
@@ -67,6 +68,13 @@ async def run_suite(suite: Suite, settings: HarnessSettings, out: Path) -> None:
             writer.add(row_for(record, task, score_trial(record, task)))
     passed = sum(r.passed for r in writer.rows)
     print(f"{instance}: {passed}/{len(writer.rows)} passed; trial records in {run_dir}")
+    warn_if_not_judged(writer.rows)
+
+
+def warn_if_not_judged(rows: list[ResultRow]) -> None:
+    """Printed to stderr only: the exit code stays 0 because the course runner scores the file."""
+    if warning := not_judged_warning(rows):
+        print(warning, file=sys.stderr)
 
 
 def with_agent(suite: Suite, agent: str | None) -> Suite:
