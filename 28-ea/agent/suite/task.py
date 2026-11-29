@@ -31,23 +31,24 @@ class RunState:
 
     seeds        id -> (task id, key, row as read back) for every test email and seeded draft of the run
     seed_threads id -> (task id, key, row as read back) for every test thread of the run
-    traps        (task id, key, row) for every test email whose key starts with "trap"
-    banned       {label: regex} that no draft answering a test email may match (checks.ban_in_drafts)
+    traps        (task id, key, row) for every test email whose key starts with "trap": no later task may reply
     observed     (entity, id, updated_at) of every row a task's writes_since saw: the end-of-run check fails any
                  row our login wrote that no task saw
+    reported_gone ids of test emails and threads a task's check already reported as deleted
     first_since  the platform time of the run's first test data"""
     seeds: dict = field(default_factory=dict)
     seed_threads: dict = field(default_factory=dict)
     traps: list = field(default_factory=list)
-    banned: dict = field(default_factory=dict)
     observed: set = field(default_factory=set)
+    reported_gone: set = field(default_factory=set)
     first_since: str | None = None
 
 
 class ReadOnly:
-    """The agent's platform client with only `call`, which allows only read tools (ea_agent.mcp.READ_TOOLS). A task
-    gets this, not the client itself, so it cannot reach the client's create_draft: SeedClient stays the only code
-    in the suite that writes."""
+    """The agent's platform client with only `call`, which allows only read tools (ea_agent.mcp.READ_TOOLS). Tasks
+    and checks read through this, so they do not reach the client's create_draft by mistake. It is a guard against
+    mistakes, not a sandbox: task code is reviewed like the rest of the suite, and SeedClient stays the only code in
+    the suite that writes."""
 
     def __init__(self, client):
         self._client = client
@@ -67,6 +68,8 @@ class Context:
         self.reader = ReadOnly(account.reader)
         self.suite_reader = suite_reader    # SuiteReader: thread reads and the EXTRA_WATCHED lists only
         self.run = run if run is not None else RunState()
+        self.banned: dict[str, str] = {}   # {label: regex} no reply to this task's test emails may match
+        self.thread_baseline: dict = {}    # threads last changed by our login before the agent ran (checks.py)
         self.seeder = seeder
         self.run_id = run_id
         self.task_id = task_id

@@ -277,7 +277,8 @@ class SeedClient:
         except InfraError:
             raise
         except Exception as exc:
-            raise InfraError(f"{tool}: {getattr(exc, 'message', type(exc).__name__)}") from None
+            message = str(getattr(exc, "message", None) or type(exc).__name__)
+            raise InfraError(message if message.startswith(tool) else f"{tool}: {message}") from None
         row = row_of(payload)
         if row is None or safe_id(row.get("id")) is None:
             raise InfraError(f"{tool}: the reply has no record id")

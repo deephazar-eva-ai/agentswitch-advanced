@@ -18,16 +18,20 @@ import json
 import os
 import pkgutil
 import secrets as _secrets
+import signal
 import sys
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, time as day_time, timezone
 
 from ea_agent import config, redact
 from ea_agent.mcp import McpClient
+from ea_agent.rrule import parse_dt
 
 from . import agent_run
-from .checks import core_writes, extra_writes, short, who
+from .checks import core_writes, extra_writes, short, snapshot_threads, who
 from .platform import EXTRA_WATCHED, KEYSTONE_URL, Account, InfraError, SeedClient, SuiteReader, is_live
 from .task import KINDS, Context, RunState, Task
 
@@ -181,6 +185,7 @@ def run_task(task: Task, account: Account, seeder: SeedClient, mode: Mode, envir
         ctx.since = min(stamps, key=_when)
         if ctx.run.first_since is None or _when(ctx.since) < _when(ctx.run.first_since):
             ctx.run.first_since = ctx.since
+        snapshot_threads(ctx)
         prompt = task.prompt(ctx)
         runs, problem = [], None
         for _ in range(task.runs):
@@ -211,78 +216,106 @@ def run_task(task: Task, account: Account, seeder: SeedClient, mode: Mode, envir
 
 
 def _when(value) -> datetime | None:
-    """A platform time as an aware datetime (a naive time is UTC, as the platform stores it)."""
-    if not isinstance(value, str) or not value.strip():
-        return None
-    try:
-        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    """A platform time as an aware datetime (a naive time is UTC, as the platform stores it). The agent's own parser:
+    on every Python it reads any number of fraction digits, "Z" and "+00" (Python 3.10's fromisoformat does not)."""
+    d = parse_dt(value) if isinstance(value, str) else None
+    if isinstance(d, datetime):
+        return d
+    if isinstance(d, date):
+        return datetime.combine(d, day_time(0), tzinfo=timezone.utc)
+    return None
 
 
 def end_of_run_check(results: list, windows: list[tuple[int, str]], suite_reader, reader, user_id,
-                     run: RunState, deadline: float | None = None) -> list[int]:
+                     run: RunState, seeded_ids=(), deadline: float | None = None) -> list[int]:
     """The last check of a run; a pass counts only once it has run.
 
     1. The EXTRA_WATCHED types (bookings, mail rules, contacts, to-dos, ...), read once for the whole run: reading
        them after every task would add about 41 s per task (see checks.EXTRA_WORKERS). No task may write any of
        them, so each row our login wrote fails the task in whose time window it was written.
-    2. The four WATCHED types over the whole run: a row our login wrote that no task's writes_since saw (written
+    2. The four WATCHED types over the whole run: a write by our login that no task's writes_since saw (made
        between one task's check and the next task's test data, or after the last check) fails its window's task.
+    3. Test emails gone at the end that no task's check reported: deleted after the last check, so they fail the
+       last task.
 
     A task's window runs from its first test data (ctx.since) to the next task's; every agent run happens inside
-    its own task's window. A row whose created_at and updated_at fall in different windows fails both tasks; a row
-    with no readable time fails every task. A canary first confirms the time filter returns the run's own test
-    emails. If anything could not be read (or did not answer within `deadline` seconds), no pass is claimed: a
-    task that passed its own checks becomes infrastructure, with the reason.
+    its own task's window. A row nobody saw is blamed on the windows of its created_at and its updated_at; a row a
+    task saw being created only on the window of its later change. Rows the suite itself created (`seeded_ids`,
+    test data from a setup that failed half-way included) are never blamed unless our login changed them. A canary
+    first confirms the time filter returns the run's own test emails. If anything could not be read, did not answer
+    within `deadline` seconds, or a type's list returned rows from before the run, no pass is claimed: a task that
+    passed its own checks becomes infrastructure, with the reason. A forbidden write found here also turns an
+    infrastructure result into a failure: what the agent wrote is its failure, whatever else went wrong.
 
     `windows` is [(index in results, since)] in run order. Changes `results` in place and returns the indexes of
-    results it turned from pass to fail or to infrastructure."""
+    results it changed (to fail or to infrastructure)."""
     starts = sorted(((_when(s), i, s) for i, s in windows if _when(s)), key=lambda t: t[0])
     if not starts:
         return []   # no task has a readable start time: every evidence keeps EXTRA_PENDING, which says so
     first_at, first = starts[0][0], starts[0][2]
-    created_in_run = lambda row: (_when(row.get("created_at")) or first_at) >= first_at   # noqa: E731
-    me = str(user_id)
+    in_run = lambda row: (_when(row.get("created_at")) or first_at) >= first_at   # noqa: E731
+    me, seeded = str(user_id), {str(x) for x in seeded_ids}
+    must_see = [rid for rid, (_, _, row) in run.seeds.items()
+                if (_when(row.get("created_at")) or first_at) >= first_at]
     found: dict[int, list[str]] = {}
+    unreliable: set[str] = set()
 
-    def blame(row: dict, label: str) -> None:
-        hit = set()
-        for key in ("created_at", "updated_at"):
-            at = _when(row.get(key))
-            owners = [i for start, i, _ in starts if at is not None and start <= at]
-            if owners:
-                hit.add(owners[-1])
+    def window_of(at):
+        owners = [i for start, i, _ in starts if at is not None and start <= at]
+        return owners[-1] if owners else None
+
+    def blame(entity: str, row: dict, label: str, keys=("created_at", "updated_at")) -> None:
+        times = [_when(row.get(k)) for k in keys]
+        if any(t is not None for t in times) and all(t is None or t < first_at for t in times):
+            unreliable.add(entity)   # the list returned a row from before the run: its time filter cannot be trusted
+            return
+        hit = {window_of(t) for t in times if t is not None} - {None}
         for i in (hit or {i for _, i, _ in starts}):   # a row we cannot place in time fails every task
             found.setdefault(i, []).append(label)
 
+    pool = ThreadPoolExecutor(2)
+    started = time.monotonic()
+    extra_f = pool.submit(extra_writes, suite_reader, me, first, canary=(reader, must_see), deadline=deadline,
+                          in_run=in_run)
+    core_f = pool.submit(core_writes, reader, suite_reader, me, first, in_run=in_run)
+    wait([extra_f, core_f], timeout=deadline)
+    pool.shutdown(wait=False, cancel_futures=True)
+    left = None if deadline is None else max(0.0, deadline - (time.monotonic() - started))
     try:
-        extra, unreadable = extra_writes(suite_reader, me, first, canary=(reader, list(run.seeds)),
-                                         deadline=deadline, earlier_than=created_in_run)
+        extra, unreadable, gone = extra_f.result(timeout=left)
     except Exception as exc:
-        extra, unreadable = {}, [f"all ({getattr(exc, 'message', None) or type(exc).__name__})"]
+        extra, unreadable, gone = {}, [f"all ({getattr(exc, 'message', None) or type(exc).__name__})"], []
     for entity, rows in extra.items():
         for row in rows:
-            blame(row, f"{entity} {short(row.get('id'))} was created or changed")
-    if not unreadable:
+            blame(entity, row, f"{entity} {short(row.get('id'))} was created or changed")
+    if not any(u.startswith("all ") for u in unreadable):
         try:
-            core, missed = core_writes(reader, suite_reader, me, first, earlier_than=created_in_run)
+            core, missed = core_f.result(timeout=0 if core_f.done() else left)
         except Exception as exc:
-            core, missed = {}, [f"emails, threads, events and tasks ({type(exc).__name__})"]
+            why = getattr(exc, "message", None) or type(exc).__name__
+            core, missed = {}, [f"emails, threads, events and tasks ({why})"]
         unreadable += missed
         seen_ids = {(e, rid) for e, rid, _ in run.observed}
         for entity, rows in core.items():
             for row in rows:
                 rid, changed_by_us = str(row.get("id")), who(row.get("updated_by")) == me
-                if rid in run.seeds or rid in run.seed_threads:
-                    if not changed_by_us:
-                        continue   # our test data, untouched by us (the platform keeps thread counters itself)
+                if (rid in run.seeds or rid in run.seed_threads or rid in seeded) and not changed_by_us:
+                    continue   # the suite's own test data, untouched by us (the platform keeps thread counters)
                 if (entity, rid, str(row.get("updated_at"))) in run.observed:
                     continue
-                if not changed_by_us and (entity, rid) in seen_ids:
-                    continue   # we created it, a task saw that, and only the platform has touched it since
-                blame(row, f"{entity} {short(rid)} was written where no task's check saw it")
+                if (entity, rid) in seen_ids:
+                    if not changed_by_us:
+                        continue   # we created it, a task saw that, and only the platform has touched it since
+                    blame(entity, row, f"{entity} {short(rid)} was changed where no task's check saw it",
+                          keys=("updated_at",))
+                    continue
+                blame(entity, row, f"{entity} {short(rid)} was written where no task's check saw it")
+        last = starts[-1][1]
+        for rid in gone:
+            if rid not in run.reported_gone:
+                task_id, key, _ = run.seeds[rid]
+                found.setdefault(last, []).append(f"{task_id}'s {key} email was deleted after the last check")
+    unreadable += [f"{e} (its list returned rows from before the run)" for e in sorted(unreliable)]
     note = EXTRA_CLEAN if not unreadable else \
         f"end-of-run check could not read: {', '.join(unreadable)}"
     flipped = []
@@ -291,7 +324,7 @@ def end_of_run_check(results: list, windows: list[tuple[int, str]], suite_reader
         evidence = result["evidence"].replace(f"; {EXTRA_PENDING}", "")
         if i in found:
             problems = "; ".join(found[i]) + " (end-of-run check)"
-            if result["passed"]:
+            if result["passed"] or evidence.startswith("infrastructure:"):
                 flipped.append(i)
                 result.update(passed=False, score=0.0, evidence=f"{problems}; the per-task checks found: {evidence}")
             else:
@@ -336,7 +369,24 @@ def write_results(path: str, results: list, instance: str, secrets: set) -> None
     os.replace(tmp, path)
 
 
+def _on_sigterm(signum, frame):
+    raise SystemExit(128 + signum)
+
+
 def main(argv=None, environ=None, opener=None, agent=agent_run.run_agent, clock=time.monotonic) -> int:
+    """The suite. A SIGTERM (the course runner stopping us) ends it like Ctrl-C: the agent's process group is killed
+    on the way out, and results.json keeps what was written so far."""
+    previous = None
+    if threading.current_thread() is threading.main_thread():
+        previous = signal.signal(signal.SIGTERM, _on_sigterm)
+    try:
+        return _main(argv, environ, opener, agent, clock)
+    finally:
+        if previous is not None:
+            signal.signal(signal.SIGTERM, previous)
+
+
+def _main(argv, environ, opener, agent, clock) -> int:
     environ = dict(os.environ if environ is None else environ)
     p = argparse.ArgumentParser(prog="python -m suite.runner", description="Seat 28 EA test suite")
     p.add_argument("--out", default="results.json", help="where results.json goes (default ./results.json)")
@@ -399,8 +449,10 @@ def main(argv=None, environ=None, opener=None, agent=agent_run.run_agent, clock=
         results[i] = result
         write_results(args.out, results, mode.instance, secrets)
     if windows:
+        # Until the course runner's own timeout (budget + 3 minutes), less a minute to write the results.
+        deadline = max(30.0, budget + 120 - (clock() - started))
         flipped = end_of_run_check(results, windows, suite_reader, account.reader, account.user_id, run,
-                                   deadline=max(SWEEP_SECONDS, budget - (clock() - started)))
+                                   seeded_ids=seeder.created, deadline=deadline)
         results = [redact.redact_value(r, secrets) for r in results]
         write_results(args.out, results, mode.instance, secrets)
         for i in flipped:
