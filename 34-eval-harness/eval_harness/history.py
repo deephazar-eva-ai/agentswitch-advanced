@@ -23,10 +23,9 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from eval_harness.results import ResultsFile
+from eval_harness.results import INFRA_PREFIX, ResultsFile
 
 DEFAULT_HISTORY = Path("runs/history.jsonl")
-INFRA_PREFIX = "infrastructure:"
 
 Status = Literal["pass", "fail", "infra"]
 Kind = Literal["worse", "better", "not_judged", "new", "dropped"]

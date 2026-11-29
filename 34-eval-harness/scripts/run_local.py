@@ -8,6 +8,8 @@ For each system it:
   2. sets AGENTSWITCH_BASE_URL, AGENTSWITCH_TOKEN, AGENTSWITCH_INSTANCE and a fresh AGENTSWITCH_RUN_ID,
      and passes the OPENAI_* model settings from .env through unchanged;
   3. starts `python -m eval_harness <your arguments>` as a child process, as the course runner does.
+It exits with 1 when a system judged no task at all (every row `infrastructure:`), so a broken setup never
+looks like a finished run. The harness itself still exits 0, as the course runner expects.
 The eval harness itself never reads .env and never logs in, so local and platform runs behave the same.
 """
 
@@ -23,6 +25,9 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 from local_auth import SEAT_DIR, SYSTEMS, LoginFailed, get_token, load_local_settings
+
+sys.path.insert(0, str(SEAT_DIR))  # the harness package lives next to scripts/, not inside it
+from eval_harness.results import nothing_judged
 
 PASS_THROUGH_PREFIX = "OPENAI_"  # model settings in .env that the harness and the agent need
 
@@ -64,6 +69,7 @@ def main() -> int:
     if settings is None:
         return 2
     systems = list(SYSTEMS) if args.instance == "both" else [args.instance]
+    unjudged: list[str] = []
     for system in systems:
         try:
             token = asyncio.run(get_token(settings, system))
@@ -80,6 +86,12 @@ def main() -> int:
         env = child_environment(token, settings.url(system), system, run_id)
         print(f"== {system}: run {run_id}", flush=True)
         subprocess.run(command, cwd=SEAT_DIR, env=env, check=False)
+        results = SEAT_DIR / command[command.index("--out") + 1]
+        if nothing_judged(results):
+            unjudged.append(system)
+    if unjudged:
+        print(f"stopped: no task was judged on {', '.join(unjudged)}; see the warning.", file=sys.stderr)
+        return 1
     return 0
 
 

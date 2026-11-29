@@ -288,3 +288,33 @@ def test_sample_agent_refuses_to_start_without_the_given_model_endpoint() -> Non
         timeout=60,
     )
     assert reply.returncode == 4 and "OPENAI_BASE_URL" in reply.stderr
+
+
+def test_agent_command_not_found_is_reported_loudly(
+    platform: FakePlatform, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """28 Nov: a missing agent script gave 24 rows of exit code 127 that read as real fails."""
+    missing = example_with_agent("sh /no/such/folder/agent.sh")
+    rows = run(missing, tmp_path)
+    assert all(r["evidence"].startswith("infrastructure: agent exited with code 127") for r in rows)
+    err = capsys.readouterr().err
+    assert f"NOTHING WAS JUDGED: {len(rows)} of {len(rows)} tasks did not run" in err
+
+
+def test_wrong_ids_stand_in_is_judged_and_fails_every_seat31_task(
+    platform: FakePlatform, tmp_path: Path
+) -> None:
+    seat31 = load_suite(SEAT / "suites" / "seat31")
+    wrong = seat31.model_copy(
+        update={"agent": "sh scripts/stand_in_agents/wrong_ids.sh", "task_minutes": 0.5}
+    )
+    rows = run(wrong, tmp_path)
+    assert len(rows) == len(seat31.tasks) and not any(r["passed"] for r in rows)
+    # the fake platform has 1 order and the refusal tasks need 3, so only the recount rows are judged here
+    recount = [r for r in rows if "recount=" in r["evidence"]]
+    assert len(recount) == 9
+    assert all("extra=['not-a-real-order']" in r["evidence"] for r in recount)
+
+
+def example_with_agent(agent: str) -> Suite:
+    return load_suite(SEAT / "suites" / "example").model_copy(update={"agent": agent, "task_minutes": 0.5})
