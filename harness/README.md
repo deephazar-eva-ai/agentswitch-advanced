@@ -7,7 +7,7 @@ Checks for the course harness, which runs them on a throwaway copy of each insta
 | Check | What it tells us |
 |---|---|
 | `system_and_settings` | Python version, operating system and whether all run settings arrive |
-| `packages_installed` | `requirements.txt` installs and works |
+| `packages_installed` | `pypdf` loads from the wheel in `29-document-intake/vendor/` and works, with nothing installed |
 | `login_and_read` | The seat token logs in and can read on the copy |
 | `guard_refuses_posting` | Our client refuses `Bill.submit`, sends nothing and the Bill count stays the same |
 | `model_reads_images` | Whether the run's model names the colour of two test images correctly, which decides how we handle scans |

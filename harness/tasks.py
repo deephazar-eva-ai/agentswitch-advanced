@@ -54,8 +54,9 @@ def system_and_settings():
     return sys.version_info >= (3, 9) and child.stdout.strip() == "ok" and not missing, evidence
 
 
-@_task("Packages from requirements.txt install and work")
+@_task("The vendored pypdf loads and works, with nothing installed")
 def packages_installed():
+    from intake import pdf_guard  # puts the vendored wheel first on the import path
     import pypdf
 
     writer = pypdf.PdfWriter()
@@ -63,7 +64,8 @@ def packages_installed():
     buffer = io.BytesIO()
     writer.write(buffer)
     pages = len(pypdf.PdfReader(io.BytesIO(buffer.getvalue())).pages)
-    return pages == 1, f"pypdf={pypdf.__version__}; round_trip_pages={pages}"
+    vendored = str(pypdf.__file__).startswith(str(pdf_guard.PYPDF_WHEEL))
+    return pages == 1 and vendored, f"pypdf={pypdf.__version__}; vendored={vendored}; round_trip_pages={pages}"
 
 
 @_task("Seat token logs in and a read works on the copy")
