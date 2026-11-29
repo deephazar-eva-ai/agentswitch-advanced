@@ -52,7 +52,7 @@ The shape comes from the course's one-page guide, `34-eval-harness/TASK_FORMAT.m
 the course brief.
 
 - **Harness file:** `28-ea/agentswitch-harness.toml` says how to install, how to run, where `results.json` is, which
-  system (`keystone`) and the time limit (25 minutes; the guide allows at most 30).
+  system (`keystone`) and the time limit (30 minutes, the most the guide allows).
 - **What the run gets:** a copy of Keystone and the variables `AGENTSWITCH_BASE_URL`, `AGENTSWITCH_TOKEN`,
   `AGENTSWITCH_INSTANCE`, `AGENTSWITCH_RUN_ID` and `OPENAI_BASE_URL`, `OPENAI_API_KEY`, `OPENAI_MODEL`. No internet.
   Writes on the copy are thrown away.
@@ -268,8 +268,9 @@ agreement first.
 - The agent is stopped after 150 s, with everything it started.
 - The whole run aims to stay inside the course time limit. A task is not started if the time used so far (counted
   from after login), plus 150 s per agent run, plus 90 s for its setup and checks, plus 90 s kept for the
-  end-of-run check, would pass 22 minutes; it is reported as infrastructure. That leaves 3 minutes of margin under
-  the harness file's 25. The 90 s are allowances measured live (a task's setup and checks took up to about 70 s;
+  end-of-run check, would pass 27 minutes; it is reported as infrastructure. That leaves 3 minutes of margin under
+  the harness file's 30 (the course maximum). Our live runs took 545 s for eight tasks, so twelve fit with room
+  to spare even on a slower copy. The 90 s are allowances measured live (a task's setup and checks took up to about 70 s;
   the end-of-run check 41 s), not hard limits: each platform call has its own 60 s timeout. A `--live` check on
   our own may take up to 60 minutes, because it has no course timeout and live Keystone is slower than a copy. `results.json` is written before the first task, listing every task as "not run",
   and rewritten after each one, so a run that is stopped midway still reports all 12.

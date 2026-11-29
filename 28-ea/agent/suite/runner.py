@@ -32,9 +32,10 @@ from .platform import EXTRA_WATCHED, KEYSTONE_URL, Account, InfraError, SeedClie
 from .task import KINDS, Context, Task
 
 HARNESS_VARS = ("AGENTSWITCH_BASE_URL", "AGENTSWITCH_TOKEN", "AGENTSWITCH_INSTANCE")
-# The whole run must end inside the harness file's timeout_minutes (25). Past this, the tasks left are reported as
-# infrastructure failures instead of being cut off with no results at all.
-SUITE_SECONDS = 22 * 60
+# The whole run must end inside the harness file's timeout_minutes (30, the most the course allows). Past this, the
+# tasks left are reported as infrastructure failures instead of being cut off with no results at all. Each task is
+# started only if its worst case (150 s per agent run, TASK_SECONDS) still leaves SWEEP_SECONDS for the end.
+SUITE_SECONDS = 27 * 60
 LIVE_SUITE_SECONDS = 60 * 60  # our own --live check has no course timeout; live Keystone is slower than a copy
 TASK_SECONDS = 90             # setup and checks of one task, besides the agent (measured live: up to about 70 s)
 SWEEP_SECONDS = 90            # the end-of-run check (measured live: 41 s for the 31 lists, 4 at a time)

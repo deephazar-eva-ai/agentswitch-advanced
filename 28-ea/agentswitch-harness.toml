@@ -4,4 +4,4 @@ install = "python --version"
 run     = "cd agent && python -m suite.runner --out results.json"
 results = "agent/results.json"
 instances = ["keystone"]
-timeout_minutes = 25
+timeout_minutes = 30   # the most the course allows
