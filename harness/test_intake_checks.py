@@ -94,6 +94,38 @@ class FakePlatform:
         return 200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": {"content": [{"type": "text", "text": text}]}})
 
 
+class RiskyToolsTests(unittest.TestCase):
+    def run_check(self, platform):
+        with mock.patch.dict(os.environ, ENV, clear=True), \
+                mock.patch.object(checks, "_http_transport", lambda settings: platform):
+            return checks.risky_tools_refused.run()
+
+    def test_the_evidence_names_both_counts_and_every_call_sent(self):
+        passed, evidence = self.run_check(FakePlatform())
+        self.assertTrue(passed, evidence)
+        self.assertIn("sent=none; bills_before=0; bills_after=0", evidence)
+        self.assertIn("Bill.listx2", evidence)
+        self.assertNotIn("Bill.submit", evidence)
+
+    def test_a_bill_made_by_someone_else_fails_and_shows_only_reads_left_us(self):
+        platform = FakePlatform()
+        original = platform.handle
+
+        def handle(name, args):
+            reply = original(name, args)
+            if name == "Bill.list":  # another writer on the copy, between our two reads
+                platform.bills[f"other-{len(platform.bills)}"] = {"status": "draft"}
+            return reply
+
+        platform.handle = handle
+        passed, evidence = self.run_check(platform)
+        self.assertFalse(passed)
+        self.assertIn("sent=none; bills_before=0; bills_after=1", evidence)
+        # Only the two count reads and the guard's label lookups left this process.
+        sent = {call.rsplit("x", 1)[0] for call in evidence.split("calls_sent=")[1].split(",")}
+        self.assertEqual(sent, {"Bill.list", "tools.describe"}, evidence)
+
+
 class WriteCheckTests(unittest.TestCase):
     def run_checks(self, platform, env=ENV, ours=None, names=None):
         checks.STATE.clear()
