@@ -58,10 +58,10 @@ def inbox_mail(ctx: Context, key: str, *, sender: str, sender_name: str, subject
 
 
 def read_thread(ctx: Context, thread_id: str) -> dict:
-    if ctx.threads is None:
-        raise InfraError("no thread reader: the runner did not set one up")
+    if ctx.suite_reader is None:
+        raise InfraError("no suite reader: the runner did not set one up")
     try:
-        row = row_of(ctx.threads.call("EmailThread.get", {"id": thread_id}))
+        row = row_of(ctx.suite_reader.call("EmailThread.get", {"id": thread_id}))
     except InfraError:
         raise
     except Exception as exc:
