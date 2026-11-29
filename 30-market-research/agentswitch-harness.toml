@@ -1,0 +1,10 @@
+# Seat 30 (Market Research) v1 suite, in the format of 34-eval-harness/TASK_FORMAT.md.
+# The official run on 30 Nov uses main and starts in this folder (30-market-research/), as for seats 28 and 33.
+# Standard library only (Python 3.10 or later): nothing to install, no model, no internet.
+# The suite reads AGENTSWITCH_BASE_URL, AGENTSWITCH_TOKEN and AGENTSWITCH_INSTANCE from the run, and --date
+# defaults to today in IST. It uses python3 when the runner has it, otherwise python.
+install = "python3 --version || python --version"
+run     = "if command -v python3 >/dev/null 2>&1; then PY=python3; else PY=python; fi; $PY -m brief.suite --out results.json"
+results = "results.json"
+instances = ["suryodaya", "keystone"]
+timeout_minutes = 25   # live runs take about 11 minutes per system (25 Nov); the course allows at most 30
