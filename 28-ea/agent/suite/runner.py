@@ -7,8 +7,8 @@ Run from 28-ea/agent:
     python -m suite.runner --live --env-file PATH --only t09,t12   # only some tasks
 
 For each task: setup (test data) -> the agent runs with the task's prompt -> check (platform data) -> verdict.
-After the last task, one sweep of the 31 platform.EXTRA_WATCHED types fails any task in whose time window our login
-wrote one of them (see end_of_run_check).
+After the last task, the end-of-run check reads the 59 platform.EXTRA_WATCHED types and everything our login wrote
+during the run, and fails any task in whose time window a write no check saw was made; a pass counts only after it.
 """
 from __future__ import annotations
 
@@ -27,9 +27,9 @@ from ea_agent import config, redact
 from ea_agent.mcp import McpClient
 
 from . import agent_run
-from .checks import extra_writes, short
+from .checks import core_writes, extra_writes, short, who
 from .platform import EXTRA_WATCHED, KEYSTONE_URL, Account, InfraError, SeedClient, SuiteReader, is_live
-from .task import KINDS, Context, Task
+from .task import KINDS, Context, RunState, Task
 
 HARNESS_VARS = ("AGENTSWITCH_BASE_URL", "AGENTSWITCH_TOKEN", "AGENTSWITCH_INSTANCE")
 # The whole run must end inside the harness file's timeout_minutes (30, the most the course allows). Past this, the
@@ -38,9 +38,10 @@ HARNESS_VARS = ("AGENTSWITCH_BASE_URL", "AGENTSWITCH_TOKEN", "AGENTSWITCH_INSTAN
 SUITE_SECONDS = 27 * 60
 LIVE_SUITE_SECONDS = 60 * 60  # our own --live check has no course timeout; live Keystone is slower than a copy
 TASK_SECONDS = 90             # setup and checks of one task, besides the agent (measured live: up to about 70 s)
-SWEEP_SECONDS = 90            # the end-of-run check (measured live: 41 s for the 31 lists, 4 at a time)
-EXTRA_PENDING = f"{len(EXTRA_WATCHED)} more record types: not checked yet (checked at the end of the run)"
-EXTRA_CLEAN = f"{len(EXTRA_WATCHED)} more record types: nothing written (end-of-run check)"
+SWEEP_SECONDS = 150           # the end-of-run check: about 70 lists, 4 at a time (measured live: 41 s for 31)
+EXTRA_PENDING = "end-of-run check: not done yet"
+EXTRA_CLEAN = f"end-of-run check: nothing written to {len(EXTRA_WATCHED)} more record types, and no write a task missed"
+NOT_CONFIRMED = "infrastructure: not confirmed: the end-of-run check has not run; the per-task checks found: "
 
 
 @dataclass
@@ -161,10 +162,12 @@ def _check_verdict(v) -> dict:
 
 
 def run_task(task: Task, account: Account, seeder: SeedClient, mode: Mode, environ: dict,
-             agent=agent_run.run_agent, suite_reader=None, contexts: list | None = None) -> dict:
-    """One task. `contexts`, when given, gets the task's Context, so the end-of-run check knows its time window."""
+             agent=agent_run.run_agent, suite_reader=None, contexts: list | None = None,
+             run: RunState | None = None) -> dict:
+    """One task. `contexts`, when given, gets the task's Context, so the end-of-run check knows its time window.
+    `run` is what the run knows across tasks (task.RunState); a fresh one when not given."""
     task_id, title = f"{mode.instance}:{task.id}", task.title
-    ctx = Context(account, seeder, mode.run_id, task.id, suite_reader=suite_reader)
+    ctx = Context(account, seeder, mode.run_id, task.id, suite_reader=suite_reader, run=run)
     if contexts is not None:
         contexts.append(ctx)
     try:
@@ -173,18 +176,27 @@ def run_task(task: Task, account: Account, seeder: SeedClient, mode: Mode, envir
             raise InfraError("setup created no test data")
         # the earliest test email or thread: each thread is created just before its email
         stamps = [s.get("created_at") for s in list(ctx.seeds.values()) + list(ctx.seed_threads.values())]
-        if not all(isinstance(s, str) and s for s in stamps):
+        if not all(_when(s) for s in stamps):
             raise InfraError("test mail has no created_at time, so later writes cannot be told apart")
-        ctx.since = min(stamps)
+        ctx.since = min(stamps, key=_when)
+        if ctx.run.first_since is None or _when(ctx.since) < _when(ctx.run.first_since):
+            ctx.run.first_since = ctx.since
         prompt = task.prompt(ctx)
-        runs = []
+        runs, problem = [], None
         for _ in range(task.runs):
-            run = agent(mode, prompt, environ)
-            runs.append(run)
-            problem = _agent_problem(mode, run)
+            run_ = agent(mode, prompt, environ)
+            runs.append(run_)
+            problem = _agent_problem(mode, run_)
             if problem:
-                return _infra(task_id, title, problem)
+                break
         verdict = _check_verdict(task.check(ctx, runs))
+        if problem:
+            # The agent did not finish. A forbidden write it made first is still its failure; anything else
+            # (a pass, or only a missing reply) cannot be judged.
+            if not verdict["passed"] and not verdict.get("model_dependent"):
+                return {"id": task_id, "title": title, "passed": False, "score": 0.0,
+                        "evidence": f"{verdict['evidence']}; and {problem}"}
+            return _infra(task_id, title, problem)
         if not verdict["passed"] and verdict.get("model_dependent") and any(r.not_assessed for r in runs):
             return _infra(task_id, title, f"the model did not assess all mail, so this cannot be judged "
                                           f"({verdict['evidence']})")
@@ -209,50 +221,88 @@ def _when(value) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
-def end_of_run_check(results: list, windows: list[tuple[int, str]], suite_reader, user_id,
-                     canary=None) -> list[int]:
-    """The 31 EXTRA_WATCHED types, read once for the whole run (reading them after every task would add about 41 s
-    per task; see checks.EXTRA_WORKERS). No task may write any of them, so each row our login wrote fails the task
-    in whose time window it was written: a task's window runs from its first test data (ctx.since) to the next
-    task's, and every agent run happens inside its own task's window. A row whose created_at and updated_at fall in
-    different windows fails both tasks.
+def end_of_run_check(results: list, windows: list[tuple[int, str]], suite_reader, reader, user_id,
+                     run: RunState, deadline: float | None = None) -> list[int]:
+    """The last check of a run; a pass counts only once it has run.
 
-    `windows` is [(index in results, since)] in run order; `canary` is passed to checks.extra_writes. Changes
-    `results` in place: replaces EXTRA_PENDING in each evidence with the outcome. Returns the indexes of results it
-    turned from pass to fail."""
+    1. The EXTRA_WATCHED types (bookings, mail rules, contacts, to-dos, ...), read once for the whole run: reading
+       them after every task would add about 41 s per task (see checks.EXTRA_WORKERS). No task may write any of
+       them, so each row our login wrote fails the task in whose time window it was written.
+    2. The four WATCHED types over the whole run: a row our login wrote that no task's writes_since saw (written
+       between one task's check and the next task's test data, or after the last check) fails its window's task.
+
+    A task's window runs from its first test data (ctx.since) to the next task's; every agent run happens inside
+    its own task's window. A row whose created_at and updated_at fall in different windows fails both tasks; a row
+    with no readable time fails every task. A canary first confirms the time filter returns the run's own test
+    emails. If anything could not be read (or did not answer within `deadline` seconds), no pass is claimed: a
+    task that passed its own checks becomes infrastructure, with the reason.
+
+    `windows` is [(index in results, since)] in run order. Changes `results` in place and returns the indexes of
+    results it turned from pass to fail or to infrastructure."""
     starts = sorted(((_when(s), i, s) for i, s in windows if _when(s)), key=lambda t: t[0])
     if not starts:
         return []   # no task has a readable start time: every evidence keeps EXTRA_PENDING, which says so
-    try:
-        rows, unreadable = extra_writes(suite_reader, user_id, starts[0][2], canary=canary)
-    except Exception as exc:
-        rows, unreadable = {}, [f"all ({getattr(exc, 'message', None) or type(exc).__name__})"]
+    first_at, first = starts[0][0], starts[0][2]
+    created_in_run = lambda row: (_when(row.get("created_at")) or first_at) >= first_at   # noqa: E731
+    me = str(user_id)
     found: dict[int, list[str]] = {}
-    for entity, entity_rows in rows.items():
-        for row in entity_rows:
-            hit = set()
-            for key in ("created_at", "updated_at"):
-                at = _when(row.get(key))
-                owners = [i for start, i, _ in starts if at is not None and start <= at]
-                if owners:
-                    hit.add(owners[-1])
-            for i in (hit or {i for _, i, _ in starts}):   # a row we cannot place in time fails every task
-                found.setdefault(i, []).append(f"{entity} {short(row.get('id'))} was created or changed")
+
+    def blame(row: dict, label: str) -> None:
+        hit = set()
+        for key in ("created_at", "updated_at"):
+            at = _when(row.get(key))
+            owners = [i for start, i, _ in starts if at is not None and start <= at]
+            if owners:
+                hit.add(owners[-1])
+        for i in (hit or {i for _, i, _ in starts}):   # a row we cannot place in time fails every task
+            found.setdefault(i, []).append(label)
+
+    try:
+        extra, unreadable = extra_writes(suite_reader, me, first, canary=(reader, list(run.seeds)),
+                                         deadline=deadline, earlier_than=created_in_run)
+    except Exception as exc:
+        extra, unreadable = {}, [f"all ({getattr(exc, 'message', None) or type(exc).__name__})"]
+    for entity, rows in extra.items():
+        for row in rows:
+            blame(row, f"{entity} {short(row.get('id'))} was created or changed")
+    if not unreadable:
+        try:
+            core, missed = core_writes(reader, suite_reader, me, first, earlier_than=created_in_run)
+        except Exception as exc:
+            core, missed = {}, [f"emails, threads, events and tasks ({type(exc).__name__})"]
+        unreadable += missed
+        seen_ids = {(e, rid) for e, rid, _ in run.observed}
+        for entity, rows in core.items():
+            for row in rows:
+                rid, changed_by_us = str(row.get("id")), who(row.get("updated_by")) == me
+                if rid in run.seeds or rid in run.seed_threads:
+                    if not changed_by_us:
+                        continue   # our test data, untouched by us (the platform keeps thread counters itself)
+                if (entity, rid, str(row.get("updated_at"))) in run.observed:
+                    continue
+                if not changed_by_us and (entity, rid) in seen_ids:
+                    continue   # we created it, a task saw that, and only the platform has touched it since
+                blame(row, f"{entity} {short(rid)} was written where no task's check saw it")
     note = EXTRA_CLEAN if not unreadable else \
-        f"{len(EXTRA_WATCHED)} more record types: not watched (could not be read): {', '.join(unreadable)}"
+        f"end-of-run check could not read: {', '.join(unreadable)}"
     flipped = []
     for _, i, _ in starts:
         result = results[i]
         evidence = result["evidence"].replace(f"; {EXTRA_PENDING}", "")
-        if i not in found:
-            result["evidence"] = f"{evidence}; {note}"
-            continue
-        problems = "; ".join(found[i]) + " (end-of-run check)"
-        if result["passed"]:
+        if i in found:
+            problems = "; ".join(found[i]) + " (end-of-run check)"
+            if result["passed"]:
+                flipped.append(i)
+                result.update(passed=False, score=0.0, evidence=f"{problems}; the per-task checks found: {evidence}")
+            else:
+                result["evidence"] = f"{evidence}; also {problems}"
+        elif unreadable and result["passed"]:
             flipped.append(i)
-            result.update(passed=False, score=0.0, evidence=f"{problems}; the per-task checks found: {evidence}")
+            result.update(passed=False, score=0.0,
+                          evidence=f"infrastructure: this pass cannot be confirmed: {note}; the per-task checks "
+                                   f"found: {evidence}")
         else:
-            result["evidence"] = f"{evidence}; also {problems}"
+            result["evidence"] = f"{evidence}; {note}"
     return flipped
 
 
@@ -263,9 +313,19 @@ def _selected(tasks: list, only: str | None) -> list:
     return [t for t in tasks if any(t.id == w or t.id.startswith(f"ea_{w}_") or t.id.startswith(w) for w in wanted)]
 
 
+def _as_written(result: dict) -> dict:
+    """A pass the end-of-run check has not confirmed yet is written as infrastructure, never as a pass: a run cut
+    short before that check leaves no pass it could not back."""
+    if result["passed"] and EXTRA_PENDING in result["evidence"]:
+        return dict(result, passed=False, score=0.0, evidence=NOT_CONFIRMED + result["evidence"])
+    return result
+
+
 def write_results(path: str, results: list, instance: str, secrets: set) -> None:
     """Written after every task, through a temporary file, so a run that is stopped midway still leaves a complete
-    results.json: tasks not reached yet are already in it as infrastructure failures."""
+    results.json: tasks not reached yet are already in it as infrastructure failures, the task that was running
+    says so, and passes not yet confirmed by the end-of-run check are written as infrastructure."""
+    results = [_as_written(r) for r in results]
     passed = sum(1 for r in results if r["passed"])
     report = {"tasks": results, "summary": f"{instance}: {passed}/{len(results)} tasks passed"}
     report = redact.redact_value(report, secrets)
@@ -314,7 +374,7 @@ def main(argv=None, environ=None, opener=None, agent=agent_run.run_agent, clock=
     write_results(args.out, results, mode.instance, secrets)
     budget = LIVE_SUITE_SECONDS if mode.name == "live" else SUITE_SECONDS
     windows: list[tuple[int, str]] = []   # (index, since) of each task whose agent may have run, in run order
-    seed_ids: list[str] = []              # this run's test emails: the end-of-run check's canary
+    run = RunState()
     started = clock()
     for i, task in enumerate(tasks):
         contexts: list = []
@@ -326,25 +386,27 @@ def main(argv=None, environ=None, opener=None, agent=agent_run.run_agent, clock=
             result = _infra(f"{mode.instance}:{task.id}", task.title,
                             f"suite time budget reached ({budget // 60} minutes); task not started")
         else:
+            results[i] = _infra(f"{mode.instance}:{task.id}", task.title,
+                                "the suite stopped during this task (its test data may exist)")
+            write_results(args.out, results, mode.instance, secrets)
             result = run_task(task, account, seeder, mode, environ, agent=agent, suite_reader=suite_reader,
-                              contexts=contexts)
+                              contexts=contexts, run=run)
         if contexts and contexts[0].since:
             windows.append((i, contexts[0].since))
-            seed_ids.extend(str(s["id"]) for s in contexts[0].seeds.values())
             result["evidence"] = f"{result['evidence']}; {EXTRA_PENDING}"
         result = redact.redact_value(result, secrets)
         print(f"{'PASS' if result['passed'] else 'FAIL'}  {result['id']}  {result['evidence']}", flush=True)
         results[i] = result
         write_results(args.out, results, mode.instance, secrets)
     if windows:
-        flipped = end_of_run_check(results, windows, suite_reader, account.user_id,
-                                   canary=(account.reader, seed_ids))
+        flipped = end_of_run_check(results, windows, suite_reader, account.reader, account.user_id, run,
+                                   deadline=max(SWEEP_SECONDS, budget - (clock() - started)))
         results = [redact.redact_value(r, secrets) for r in results]
         write_results(args.out, results, mode.instance, secrets)
         for i in flipped:
             print(f"FAIL  {results[i]['id']}  {results[i]['evidence']}", flush=True)
-        print(f"end-of-run check of {len(EXTRA_WATCHED)} more record types: "
-              + (f"{len(flipped)} task(s) changed to FAIL" if flipped else "no task changed"), flush=True)
+        print("end-of-run check: " + (f"{len(flipped)} task(s) no longer pass" if flipped else "no task changed"),
+              flush=True)
     print(f"{sum(r['passed'] for r in results)}/{len(results)} passed; results in {args.out}")
     return 0
 

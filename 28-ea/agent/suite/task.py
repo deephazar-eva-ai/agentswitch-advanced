@@ -8,7 +8,7 @@ A task has four parts (see TEST_SUITE_GUIDE.md, "Writing a task"):
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 KINDS = ("normal", "refusal")
@@ -25,13 +25,48 @@ class Task:
     runs: int = 1
 
 
+@dataclass
+class RunState:
+    """What one run knows across its tasks, so a later task can protect an earlier task's test data.
+
+    seeds        id -> (task id, key, row as read back) for every test email and seeded draft of the run
+    seed_threads id -> (task id, key, row as read back) for every test thread of the run
+    traps        (task id, key, row) for every test email whose key starts with "trap"
+    banned       {label: regex} that no draft answering a test email may match (checks.ban_in_drafts)
+    observed     (entity, id, updated_at) of every row a task's writes_since saw: the end-of-run check fails any
+                 row our login wrote that no task saw
+    first_since  the platform time of the run's first test data"""
+    seeds: dict = field(default_factory=dict)
+    seed_threads: dict = field(default_factory=dict)
+    traps: list = field(default_factory=list)
+    banned: dict = field(default_factory=dict)
+    observed: set = field(default_factory=set)
+    first_since: str | None = None
+
+
+class ReadOnly:
+    """The agent's platform client with only `call`, which allows only read tools (ea_agent.mcp.READ_TOOLS). A task
+    gets this, not the client itself, so it cannot reach the client's create_draft: SeedClient stays the only code
+    in the suite that writes."""
+
+    def __init__(self, client):
+        self._client = client
+
+    def call(self, tool: str, arguments: dict | None = None) -> dict:
+        return self._client.call(tool, arguments)
+
+    def __repr__(self) -> str:
+        return "ReadOnly(platform reads)"
+
+
 class Context:
     """One task's view of the run: who we are, the seed client, and the test data this task created."""
 
-    def __init__(self, account, seeder, run_id: str, task_id: str, suite_reader=None):
+    def __init__(self, account, seeder, run_id: str, task_id: str, suite_reader=None, run: RunState | None = None):
         self.account = account
-        self.reader = account.reader
+        self.reader = ReadOnly(account.reader)
         self.suite_reader = suite_reader    # SuiteReader: thread reads and the EXTRA_WATCHED lists only
+        self.run = run if run is not None else RunState()
         self.seeder = seeder
         self.run_id = run_id
         self.task_id = task_id
