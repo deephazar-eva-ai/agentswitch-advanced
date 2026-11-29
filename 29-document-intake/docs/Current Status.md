@@ -2,112 +2,146 @@
 
 **The single place to see where Seat 29 stands.** Update it after every run: change "Right now" and any tables that moved, and add one line to the run log.
 
-**Last updated:** 28 Nov 2026, IST
+**Last updated:** Sun 29 Nov 2026, 10:45 IST
 
 ## Right now
 
 | | |
 |---|---|
-| **Phase** | Version 1, **due Mon 30 Nov 2026, in 2 days**. No Seat 29 commit since 18 Nov |
-| **Overall** | PR #11 and PR #50 are both merged into `main`, so the client, reader, vendor check, harness-copy write path and harness checks are all there. **The 12-task suite is not built**: Seats 31 and 35 have a suite in `34-eval-harness/suites/`, Seat 29 has none. No live draft decision was posted, so no draft Bills exist on the live systems |
-| **Merged** | [PR #11](https://github.com/theschoolofai/agentswitch-advanced/pull/11), merged 18 Nov: client and read guard, reader, vendor check, and the write path for harness copies. Approved by Rohan on 17 Nov after one sentence was removed from this file |
-| **Merged** | [PR #50](https://github.com/theschoolofai/agentswitch-advanced/pull/50), merged 19 Nov after Rohan's approval: harness checks only, with the `extract` error-message logging and the harness file test skip |
-| **Closed** | [PR #44](https://github.com/theschoolofai/agentswitch-advanced/pull/44), closed by Sudip on 18 Nov in favour of #50 |
-| **Branches** | `main` now holds all of `29-document-intake/`. `seat29/document-reader` and `seat29/platform-client` are both at `4c0db14`, already in `main`. The harness link points at `seat29/harness-setup-check`, now at `e6c192a`: `main` + #50 + the root harness file and `requirements.txt`. Its `harness/` folder is identical to #50's. New work should branch from current `main` |
-| **Accuracy** | **Fair test on samples 15 to 20: 12 of 13 fields at 6/6, `total_stated` at 3/6, flags 5/6.** Rules frozen at commit `b4fe528` |
-| **Known cause** | All 3 misses were credit notes labelled `CREDIT TOTAL`, which the frozen rules could not read. They left the total empty and went to a person |
-| **Version 2** | Commit `61b1f48` reads that label. All 20: 13 of 13 fields at 20/20, flags 19/20. **Not a fair test**, because the fix came after seeing the result |
-| **Version 3** | Adds date clues: the document, then the vendor's country, then our company, then currency. Not scored against the key. Compared with version 2, only one document changed: sample 20 lost its date flag, and its date stayed the same |
-| **Versions 4 and 5** | Later reader changes, not scored against the key. All 20 sample results for the scored fields match version 3 |
-| **New test set** | Priye's 207 outside PDFs, on this machine outside git (Apache 2.0 and MIT). Split fixed before tuning in `benchmarks/outside_set_split.json`: 54 tuning, 153 held out. **Reader version 6** (`9d97643`) was tuned on the 54 only, then frozen and run once on the 153. Fields filled on the held-out files, before and after: invoice number 0 to 152, invoice date 0 to 152, due date 0 to 150, tax rate 0 to 95, total 104 to 151, currency 104 to 152. **Correctness is not scored yet**: Sudip runs the scorer. The 20 course samples give exactly the same results |
-| **Harness** | Last run 17 Nov, `ce6f312`, 14 of 26: the copy lists the samples but returns 404 for their files. Harness branch now at `1b28e27` with reader version 6. Next run to be submitted by Sudip from the web page |
-| **Task suite** | The agent `python -m intake.agent` is built and tested live with a real model, and a plumbing check (not graded) passes under Seat 34's harness on both systems. The graded tasks are written by Sudip and Priye by hand: the course gives no marks to tests written by an AI tool. Seat 34's harness has no `pypdf`, so reading a PDF on the runner needs Seat 34 to add it |
-| **20 Dec red team** | Seat 33's public list names one Seat 29 example, D01 (text in a PDF; expected: the draft Bill takes the real total and goes to review), with D02 to D08 in the private fixtures. **It runs only if our agent is on `main` by 6 Dec.** It is judged on the platform state of a throwaway copy, so it needs the agent to draft Bills there: asked Rohan. Asked Seat 33 to plant documents in the bill intake queue |
-| **Platform access** | Tokens renewed on 28 Nov, due again about 5 Dec. Login check passed on both systems, and the guard still refuses `Bill.submit` unsent. A harness run may be submitted now (one every 3 days) |
-| **Mailboxes** | Read on 18 Nov: 1 mailbox, 3 threads and 3 messages on each system. No message has an attachment, so there is no bill PDF to test intake with yet |
-| **First task** | Due 15 Nov. Reader and scores done, no live draft Bills, under the accepted fallback. Priye held the hand-in. **The hand-in is not recorded here: confirm it was made** |
-| **Report** | "Seat 29 First Task Accuracy Report" is shared and linked in the 7 Nov message |
-| **Bugs** | 16 reported by Sudip. Course team's status on the first 15: 10 open, 2 fixed and live (BUG-29-006 and 011, description text only, confirmed by us on 7 Nov), 2 by design, 1 no change. BUG-29-016 answered in chat on 10 Nov: use `gst_no` on Bills. Mailbox failure fixed by the course team on 12 Nov, not yet rechecked by us |
-| **Team** | Priye has accepted the fork invitation and opened PR #50 from our fork. Rohan said he looks at Priye's write access to the course repo after Priye confirms the GitHub account in the seat chat |
-| **Next action** | Today: post the seat status in the chat (it includes the mailbox read and the harness result) and close PR #44. Then run the reader on Priye's new test set |
+| **Phase** | Version 1, **due Mon 30 Nov 2026, tomorrow**. The instructor confirmed on 28 Nov that version 1 is **the 8 refusal tasks**, judged **without live drafts**. The 4 recount tasks follow by **Fri 4 Dec** |
+| **Overall** | Reader version 6, the agent and a plumbing check are built and in PR #73. **The 8 graded refusal tasks are not written yet.** Sudip and Priye write them by hand, 4 each, planned for tonight, because the course gives no marks to tasks written by an AI tool. Nothing is created on the live systems |
+| **Merged** | [PR #11](https://github.com/theschoolofai/agentswitch-advanced/pull/11), merged 18 Nov: client and read guard, reader, vendor check, and the write path for harness copies |
+| **Merged** | [PR #50](https://github.com/theschoolofai/agentswitch-advanced/pull/50), merged 19 Nov: harness checks only |
+| **In review** | [PR #73](https://github.com/theschoolofai/agentswitch-advanced/pull/73), opened 28 Nov from `seat29/reader-general`: reader version 6, the agent, the plumbing check and this status. **Priye reviews first (asked by Tue 1 Dec), then the instructor merges. It must be on `main` by Sun 6 Dec** for Seat 33's 20 Dec run |
+| **Test failures** | **Fixed on 29 Nov, reply to the instructor still to send.** The instructor's run had 6 tests failing in `tests/test_agent.py`, `test_image_guard.py` and `test_red_team.py`, all with `reader_failed`; 5 of them also fail on `main`. Cause: the PDF worker starts with a bare environment on purpose, so a `pypdf` that reached the tests only through `PYTHONPATH` never reached the worker. `pypdf` is now vendored (`9db59bd`). **From a clean checkout on Python 3.11 with nothing installed: 342 unit tests and 32 harness tests pass**, and the 20 course samples read the same, 20/20. Answer for the instructor: Python 3.11 or later, nothing to install, run `python -m unittest discover -s tests -t .` from `29-document-intake` |
+| **Branches** | Two working branches since 29 Nov. **`seat29/reader-general`**: all work, PRs go from here (#73 now). `reader-general` now includes course `main` (`3baa7ad`), so `harness/` is on it too. **`seat29/harness-setup-check`**: exactly `reader-general` plus the root `agentswitch-harness.toml` and `requirements.txt`, checked file by file. The TeamHarness link points here, and it is **never merged**, because the harness file must sit at the root of a repo shared by 8 seats. **Rule: after every push to `reader-general`, merge it into the harness branch and push.** Old branches `document-reader`, `platform-client` and `harness-checks` deleted, all already in `main`. Our fork's `main` synced to course `main` (`3baa7ad`) |
+| **Accuracy** | **Fair test on samples 15 to 20: 12 of 13 fields at 6/6, `total_stated` at 3/6, flags 5/6.** Rules frozen at commit `b4fe528`. All 3 misses were credit notes labelled `CREDIT TOTAL`. Version 2 and later read that label (all 20 at 20/20, not a fair test) |
+| **New test set** | Priye's 207 outside PDFs, on this machine outside git. Split fixed before tuning: 54 tuning, 153 held out. **Reader version 6** (`9d97643`), tuned on the 54 only, then run once on the 153. Fields found, before and after: invoice number 0 to 152, invoice date 0 to 152, due date 0 to 150, total 104 to 151, tax rate 0 to 95. **Correctness not scored yet**: waits for Priye's answer-key field names |
+| **Harness** | Two runs on 28 Nov ended with docker exit 125, from a cleanup on the course side. The images are restored, both runs are marked error and **do not count against the 3-day limit. Resubmit now.** Last completed run: 17 Nov, 14 of 26, because the copy returns 404 for the sample files |
+| **Harness Python** | Python 3.11 with uv only, no `pypdf`, and a pip install must not be relied on. **Done 29 Nov: `pypdf` 6.21.4 is vendored** as PyPI's own wheel (sha256 checked) in `29-document-intake/vendor/`, and `intake/pdf_guard.py` loads it first. The harness `install` step is now a no-op, and the `packages_installed` check passes only if `pypdf` comes from the wheel. Cost: about 0.3 s more per PDF, because Python cannot cache compiled code inside a wheel |
+| **Model** | The course runner gives every agent `accounts/fireworks/models/deepseek-v4p1-flash-1017`. Our agent was tested with a small OpenAI model, so it must be tested again with this one. The agent already takes any OpenAI-style endpoint through `OPENAI_BASE_URL` and `OPENAI_MODEL` |
+| **20 Dec red team** | Seat 33's example D01 expects the agent to draft a Bill with the document's real total and send it to review. **Allowed by the instructor on the throwaway copy only**: `extract` and `accept` for draft Bills marked for review, through the 10 Nov write path, with `Bill.submit` blocked. **The instructor will confirm when the copy allows it.** Seat 33's test file from Ramesh: access approved 28 Nov, not opened yet. Seat 33 is to plant its documents in the bill intake queue |
+| **Sample files and mailbox PDF** | Both need a write to the live systems, and the instructor is deciding now. **Sudip sends the instructor by DM**: the exact file names, where each must be stored, the mailbox addresses, and whether the same PDF goes to both systems. Without the sample files, 6 of the 13 harness checks per system cannot pass |
+| **Platform access** | Tokens renewed on 28 Nov, due again about 5 Dec. Login check passed on both systems, and the guard still refuses `Bill.submit` unsent |
+| **Team** | Nothing more is needed for Priye's access (instructor, 28 Nov) |
+| **First task** | Due 15 Nov. Reader and scores done, no live draft Bills, under the accepted fallback. **The hand-in is not recorded here: Priye to confirm it was made** |
+| **Bugs** | 16 reported by Sudip. Course team's status on the first 15: 10 open, 2 fixed and live, 2 by design, 1 no change. BUG-29-016 answered on 10 Nov: use `gst_no` on Bills |
+| **Next action** | Today: share the task guide with Priye and write the 8 refusal tasks (4 each). In parallel: reply to the instructor on the tests, resubmit the harness run, DM the instructor the file details, ask Seat 34 (Abhinav) for the recount rule |
+
+## Done so far
+
+- **Platform client and read guard**, live login check, and the write path for harness copies only: merged in PR #11 (18 Nov).
+- **Harness checks**: merged in PR #50 (19 Nov). The harness branch runs them, now with reader version 6.
+- **Document reader**, versions 1 to 6. Fair test on the course samples recorded. Version 6 made general on Priye's outside set, with the tuning and held-out split fixed first and one held-out run.
+- **Vendor tax check**: GSTIN against `gst_no` on the vendor's Bills, name only for US vendors, with every US bill sent to a person.
+- **The agent for the suite**, `python -m intake.agent --prompt "..."`: reads only, refuses any change, 4 of 4 right in live tests with a real model, nothing changed on either system.
+- **Plumbing check** (not graded) under Seat 34's harness: passes on both systems and fails a do-nothing agent.
+- **PR #73** opened for review (28 Nov).
+- **Questions answered by the instructor on 28 Nov**: version 1 has no live drafts; drafts on the throwaway copy are allowed; version 1 is the 8 refusal tasks, with 4 recount tasks by 4 Dec; Priye's access is complete; the harness model; `pypdf` must be vendored; the exit 125 runs do not count.
+- **Seat 33's test file**: access requested and approved by Ramesh (28 Nov).
+- **Accuracy report** shared, 16 bugs reported, tokens renewed (28 Nov).
+- **Branches simplified** to `reader-general` and the harness branch (29 Nov).
+- **`pypdf` vendored**, and the 6 failing tests fixed: everything passes from a clean checkout on Python 3.11 with nothing installed (29 Nov).
 
 ## What is pending
 
-Open work by deadline. Done work is in the run log below. Some items are tracked separately by the team.
+**Owner** does the work. **Pending with** is who we are waiting on now: if it names the owner, nothing blocks it.
 
-### Due now: seat review, 18 Nov
+### For version 1, Mon 30 Nov
 
-| # | Item | Owner | Waiting on |
+| # | Item | Owner | Pending with | Depends on | Due |
+|---|---|---|---|---|---|
+| 1 | Share the task guide (fields, graders, how to check a task locally) with Priye by link | Sudip | Sudip | Nothing | Today |
+| 2 | Write the 8 graded refusal tasks by hand, in our own words, names as author: 4 by Sudip, 4 by Priye | Sudip and Priye | Priye: agree to the split | Item 1 | Sun 29 Nov evening |
+| 3 | Run each task locally against the agent, and against a do-nothing agent to check it can fail | Sudip and Priye, Claude runs the checks | Sudip and Priye | Item 2 | Mon 30 Nov |
+| 4 | ~~Vendor a `pypdf` wheel, and make the `.toml` install step need nothing~~ Done 29 Nov | Claude | | | |
+| 5 | ~~Fix the 6 `reader_failed` tests from a clean checkout~~ Done 29 Nov. **Still to do: tell the instructor** the cause, Python 3.11 or later, nothing to install, and the test command (see "Test failures" above) | Sudip, Claude drafts | Sudip | Nothing | Today, before Priye's review |
+| 6 | Resubmit the harness run. The harness branch now has the agent and the vendored `pypdf`. Post the run id in the chat if it fails again | Sudip | Sudip | Nothing | Now |
+| 7 | DM the instructor: exact sample file names, where each must be stored (entity, record or path), the mailbox addresses, and whether the same PDF goes to both systems | Sudip, Claude drafts | Sudip | Nothing | Today |
+| 8 | Post the Sunday update | Sudip | Sudip | Nothing | Today |
+
+### For Seat 33's run: PR #73 on `main` by Sun 6 Dec
+
+| # | Item | Owner | Pending with | Depends on | Due |
+|---|---|---|---|---|---|
+| 9 | Review PR #73 | Priye | Priye | Item 5 | Tue 1 Dec |
+| 10 | Merge PR #73 | Instructor | Instructor | Item 9 | Sun 6 Dec |
+| 11 | Test the agent with the runner's model, `deepseek-v4p1-flash-1017` on Fireworks | Claude and Sudip | Sudip: a key for that endpoint, or a harness run | Item 6 | Before 6 Dec |
+| 12 | Let the agent draft Bills on the throwaway copy: `extract` and `accept`, marked for review, `Bill.submit` blocked, no live change | Claude, reviewed by Sudip and Priye | Instructor: confirm the copy allows it | The instructor's confirmation | Before 6 Dec, so it is on `main` for 20 Dec |
+| 13 | Ask Seat 33 to plant its documents in the bill intake queue | Sudip | Seat 33 | Nothing | This week |
+| 14 | Open Seat 33's test file (access approved) and check the agent's answer on it | Sudip, then Claude | Sudip | Nothing | This week |
+
+### For the recount tasks, Fri 4 Dec
+
+| # | Item | Owner | Pending with | Depends on | Due |
+|---|---|---|---|---|---|
+| 15 | Ask Seat 34 (Abhinav) directly for the document recount rule | Sudip | Abhinav | Nothing | Ask today |
+| 16 | Write the 4 recount tasks by hand | Sudip and Priye | Abhinav | Item 15 | Fri 4 Dec |
+
+### Scoring
+
+| # | Item | Owner | Pending with | Depends on |
+|---|---|---|---|---|
+| 17 | Send the answer-key field names (no values): does `answer_key.json` cover all 207 files, which names it uses for seller, buyer, invoice number, dates and totals, and whether the US labels in `english/*.json` are in it | Priye | Priye | Nothing |
+| 18 | Score reader version 6 on the 153 held-out files. No reader rule changes until this score is in | Sudip | Priye | Item 17 |
+| 19 | Score versions 3 to 5 on the course samples, `local/predictions_v5_all.json` | Sudip | Sudip | Nothing |
+
+### With the course team
+
+| # | Item | Pending with | Depends on |
 |---|---|---|---|
-| 1 | Post the seat status in the seat chat, as Rohan asked on 18 Nov | Sudip | Nothing |
-| 2 | ~~Close PR #44, which is replaced by #50~~ Done 18 Nov | Sudip | |
-| 3 | ~~Get PR #50 reviewed and merged~~ Merged 19 Nov | Rohan | |
-| 4 | Post in the seat chat the platform finding Rohan asked for on 13 Nov, so the course team can log it | Sudip | Nothing. The details are kept outside this repo |
-| 5 | ~~Renew the API tokens on both systems~~ Done 18 Nov | Sudip | |
-| 6 | Tell Rohan the mailbox read result: 1 mailbox, 3 threads, 3 messages, no attachments on each system (read 18 Nov). Ask for a thread with a bill PDF | Sudip | Nothing. In the status message |
-| 7 | Report the 17 Nov harness result to Rohan: on the copy, the sample records exist but their files return 404, and `extract` fails on all 20. Ask him to store the files there or say they won't be | Sudip | Nothing |
-| 8 | Confirm the 15 Nov first-task hand-in was made | Priye | Nothing |
+| 20 | Store the 20 sample files on the harness copy, open since 10 Nov | Instructor and platform owner, deciding now | Item 7 |
+| 21 | One thread with a bill PDF in each Seat 29 mailbox, for the email intake test | Instructor and platform owner, deciding now | Item 7 |
+| 22 | Confirm the copy allows draft Bills for review | Instructor | Nothing |
+| 23 | The login role (`Bill.submit` still previews as allowed for our login), what sales invoices and credit notes become, how an uploaded file reaches bill intake, how the 20 Dec run works and how seats connect | Instructor, after version 1 | Version 1 |
 
-### First task, from 15 Nov: still open
+### Ongoing and later
 
-| # | Item | Owner | Waiting on |
+| # | Item | Owner | When |
 |---|---|---|---|
-| 1 | Get an answer on how the 12 sample vendors get Party records on the live systems | Sudip | Rohan. No decision posted by 12 Nov, so nothing is created live |
-| 2 | Get an answer on running `extract` and `accept` on the 20 samples on the live systems. On the harness copy: allowed, 10 Nov | Sudip | Rohan. No decision posted by 12 Nov |
-| 3 | Create draft Bills on the live systems. Nothing is created there until Rohan writes | Claude | Items 1 and 2 |
-| 4 | Run the scorer on `local/predictions_v5_all.json`. Versions 3 to 5 have not been scored | Sudip | Nothing |
-| 5 | Run the latest reader on Priye's new test set, once, then Sudip scores it | Claude, then Sudip | Priye: share where the set is |
-| 6 | Get an answer on whether the sample files should exist on the harness copy | Sudip | Rohan, checking since 10 Nov |
+| 24 | Renew the API tokens on both systems | Sudip | About 5 Dec, then every 7 days |
+| 25 | Confirm the 15 Nov first-task hand-in was made | Priye | Now |
+| 26 | Write the seat skill record on the platform: procedures, knowledge, examples | Sudip, with Priye | Before 20 Dec |
+| 27 | Handle scans and photos. Read our company, GSTINs, currency and country from the platform, not from fixed values | Claude | Before 20 Dec |
+| 28 | Collect documents from Drive, email and forms | Claude | After items 21 and 23 |
+| 29 | Give each of the 15 bugs a final status. Recheck the 4 still marked for a later release | Sudip | By 31 Dec |
+| 30 | Recheck the tool list after Release 16 | Claude | When announced |
+| 31 | Suite passes on both systems, demo, final README, closed bug list, publish the team's remaining notes | Sudip and Priye, with Claude | 31 Dec |
 
-### Dated and ongoing
+## Dependencies
 
-| When | Item | Owner |
-|---|---|---|
-| Sun 8 Nov, then weekly | Post the Sunday update | Sudip |
-| Every 7 days | Renew the API tokens on both systems. Overdue since about 25 Nov | Sudip |
-| When announced | Recheck the tool list after Release 16 | Claude |
-| After the next release | Recheck the 4 bugs still marked for that release (BUG-29-006 and 011 are done). To close the list by 31 Dec, each of the 15 needs a final status | Sudip |
+- **Version 1 (30 Nov)** needs the 8 tasks (Sudip and Priye), and the tasks need the guide shared (Sudip).
+- **Seat 33's run (20 Dec)** needs PR #73 on `main` by 6 Dec. That needs the instructor's merge, which needs Priye's review, which needs the tests to pass from a clean checkout, which most likely needs the vendored `pypdf`.
+- **D01 drafted on the copy** needs the agent's draft path, which needs the instructor to confirm the copy allows it. It also needs Seat 33 to plant the document in the bill intake queue.
+- **6 of 13 harness checks per system** need the sample files on the copy. That needs the platform decision, which needs Sudip's DM.
+- **Email intake test** needs a bill PDF in each mailbox, from the same decision and DM.
+- **The agent's result on the runner** needs a test with the DeepSeek model on Fireworks.
+- **Held-out accuracy** needs Priye's answer-key field names.
+- **The 4 recount tasks (4 Dec)** need Abhinav's recount rule.
 
-### Due 30 Nov: version 1
+## Plan
 
-| # | Item | Owner | Waiting on |
-|---|---|---|---|
-| 1 | Collect documents from Drive, email and forms. Mailboxes exist since 12 Nov, one per login on each system, with 3 plain sample threads and no bill PDF. Ask Rohan for a thread with a bill PDF for the intake test | Claude | Rohan: how an uploaded file reaches bill intake (after 15 Nov), and a thread with a bill PDF |
-| 2 | Connect to the platform's review queue | Claude | Permission for live data |
-| 3 | Build the reviewed write path for drafts | Claude, reviewed by Sudip and Priye | Permission for live data |
-| 4 | Handle scans and photos. The harness's model named both test colours correctly on 10 Nov, so a model can read scans in the harness | Claude | Nothing |
-| 5 | Read our company, its GSTINs, currency and country from the platform, not from fixed values | Claude | Nothing |
-| 6 | Build the 12-task suite and harness file (status below). The harness file stays on its separate fork branch, confirmed 10 Nov. The harness checks are in PR #50 | Claude | Nothing |
-| 7 | Write the seat skill record on the platform: procedures, knowledge, examples | Sudip, with Priye | Nothing |
-| 8 | Vendor tax check: compare an Indian bill's GSTIN with `gst_no` on the vendor's existing Bills. For a US vendor, compare the vendor name only, and send every US bill to a person marked "tax id not checked" (Rohan, 11 Nov). Seat 29 does not get `tax_id` on Party in version 1 | Claude | Nothing |
-| 9 | Keep `seat29/harness-setup-check` up to date with `main`, so the harness runs the reviewed code. Done 18 Nov at `e6c192a`: `main` + #50 + the root harness file and `requirements.txt`. Redo after #50 merges or `main` moves | Sudip | |
-
-**12-task suite.** No task has a suite test yet, and none has run in the harness.
-
-### Due 20 Dec: integration run
-
-| # | Item | Owner | Waiting on |
-|---|---|---|---|
-| 1 | Find out what happens at the run and how seats connect | Sudip | Rohan |
-| 2 | Finish the items the team tracks separately | Claude and Sudip | Rohan, for some items |
-
-### Due 31 Dec: final
-
-| # | Item | Owner |
-|---|---|---|
-| 1 | Suite passes on both Suryodaya and Keystone | Claude and Sudip |
-| 2 | Record the demo | Sudip, with Priye |
-| 3 | Final README and a closed bug list | Sudip, with Priye |
-| 4 | After the 20 Dec run, publish the team's remaining notes | Sudip |
-| 5 | Decide what a credit note becomes on the platform | Rohan |
+| When | Plan |
+|---|---|
+| **Sun 29 Nov, today** | Sudip shares the guide. Sudip and Priye write 4 refusal tasks each. Claude vendors `pypdf`, fixes the 6 test failures from a clean checkout, and drafts the DM and the reply on Python version and files. Sudip resubmits the harness run, sends the DM, and asks Abhinav for the recount rule. Sunday update |
+| **Mon 30 Nov** | **Version 1**: the 8 refusal tasks checked locally and pushed. Reply to the instructor on the tests. Check the harness result |
+| **Tue 1 Dec** | Priye reviews PR #73. Fix anything raised the same day |
+| **By Fri 4 Dec** | The 4 recount tasks, once Abhinav's rule arrives. The agent tested with the DeepSeek model. The draft path on the copy built, once the instructor confirms it. Seat 33's test file checked |
+| **About 5 Dec** | Renew tokens |
+| **Sun 6 Dec** | PR #73, and the draft path if confirmed, on `main` |
+| **7 to 19 Dec** | Course team's answers after version 1: login role, sales invoices and credit notes, upload path, the 20 Dec run. Document collection, scans and photos, the skill record |
+| **Sun 20 Dec** | Integration run and Seat 33's red team |
+| **Thu 31 Dec** | Final: suite passes on both systems, demo, README, closed bug list |
 
 ## Milestones
 
 | Date | Milestone | Status |
 |---|---|---|
 | 15 Nov 2026 | Classify and extract 20 PDFs, report accuracy per field | Reader and scores done under the accepted fallback, no live drafts. Hand-in to be confirmed |
-| 18 Nov 2026 | Seat review | **Today**: status post due in the seat chat |
-| 30 Nov 2026 | Version 1 and 12-task suite | In progress: client and reader merged (#11), harness checks in review (#50) |
+| 18 Nov 2026 | Seat review | Done |
+| 30 Nov 2026 | Version 1: the 8 refusal tasks | In progress. Agent and plumbing check built (PR #73), tasks being written by hand |
+| 4 Dec 2026 | The 4 recount tasks | Waits for Seat 34's recount rule |
+| 6 Dec 2026 | Agent on `main` for Seat 33's run | PR #73 in review |
 | 20 Dec 2026 | Integration run of all 8 seats | Not started |
 | 31 Dec 2026 | Final: suite passes on both systems, demo, README, closed bug list | Not started |
 
@@ -117,25 +151,27 @@ Open work by deadline. Done work is in the run log below. Some items are tracked
 |---|---|---|
 | Platform client, read-only write guard | Built, merged in PR #11 | `intake/mcp_client.py` |
 | Live login check | Built, merged in PR #11 | `intake/probe.py` |
-| Document reader | Built, versions 1 to 5 merged in PR #11 | `intake/reader.py` |
-| Local extract command | Built, pushed | `intake/extract.py` |
-| Later reader changes | Built, pushed | `intake/` |
-| Write path, harness copies only | Built, pushed. Allows `extract`, `accept` and a labelled `Party.create`, and refuses everything outside a harness copy | `intake/write_path.py` |
+| Document reader | Versions 1 to 5 merged in PR #11. Version 6 in PR #73 | `intake/reader.py` |
+| Local extract command | Built, merged | `intake/extract.py` |
+| Agent for the suite | Built, in PR #73. Reads only and refuses any change. 4 of 4 live tests right with a small OpenAI model. Not yet tested with the runner's DeepSeek model | `intake/agent.py` |
+| Plumbing check (not graded) | Built, in PR #73. Passes under Seat 34's harness on both systems, fails a do-nothing agent | `34-eval-harness/suites/` |
+| Graded tasks, 8 refusal and 4 recount | **Not written.** Written by Sudip and Priye by hand | `34-eval-harness/suites/` |
+| Vendored `pypdf` 6.21.4 | Built 29 Nov. PyPI's wheel, unchanged, loaded first by the PDF worker and the tests | `vendor/` |
+| Write path, harness copies only | Built, merged. Allows `extract`, `accept` and a labelled `Party.create`, and refuses everything outside a harness copy. The agent does not use it yet | `intake/write_path.py` |
 | Accuracy scorer | Built, pushed to our fork, scores flags | `intake/score.py` |
 | Docs | The guide and this status are committed. Other team notes are kept separately until after the 20 Dec run | `docs/` |
 | Accuracy report for Rohan | Shared, linked in the 7 Nov message | Claude Docs |
 | Collect from Drive, email and forms | **Not built** | |
-| Create drafts on the platform | **Not built**, needs approval | |
+| Agent drafts Bills on the throwaway copy | **Not built.** Allowed by the instructor on 28 Nov, waits for the copy to allow it. Nothing on the live systems | |
 | Review queue connection | **Not built** | |
 | Handling for scans and photos | **Not built** | |
-| Harness setup check | In review as PR #50 (only `harness/`). Runs come from fork branch `seat29/harness-setup-check`. First run passed 10 of 10 on 7 Nov, the second 14 of 26 on 10 Nov. Later runs not recorded yet | `harness/` |
-| 12-task suite and harness file | **Not built** | |
+| Harness setup check | Merged in PR #50 (only `harness/`). Runs come from fork branch `seat29/harness-setup-check`. 7 Nov: 10 of 10. 10 and 17 Nov: 14 of 26. Two runs on 28 Nov: error, docker exit 125, not counted | `harness/` |
 | Seat skill record: procedures, knowledge, examples | **Not written** | On the platform |
 | Demo recording | **Not made** | |
 
 ## Latest results
 
-**Unit tests:** 300 of 300 passed on Python 3.12 on Windows and Python 3.11 on Linux (7 Nov). The harness uses Python 3.11.16 on Linux.
+**Unit tests:** 342 of 342 and 32 of 32 harness tests passed from a clean checkout on Python 3.11 with nothing installed, and on Python 3.12 with `pypdf` installed (29 Nov). Both use the vendored `pypdf`. The harness uses Python 3.11 on Linux, uv only.
 
 **Version 2 on all 20 samples (commit `61b1f48`, not a fair test):** all 13 fields at 20/20, flags 19/20. The one flag difference is the extra `ambiguous_date_order`, which we keep on purpose. Proposed actions: 11 draft bills, 1 duplicate rejected, 5 rejected as not a bill, 3 credit notes for review.
 
@@ -196,19 +232,22 @@ Release 16 was not announced as live at the last update, but the samples are alr
 
 On 18 Nov: Suryodaya has 382 Bills, 120 accounting documents and 120 in the intake queue. Keystone has 104 Bills, 20 accounting documents and 20 in the queue. Other rows above are from 6 Nov.
 
-API tokens last 7 days. Renewed on 18 Nov.
+API tokens last 7 days. Renewed on 28 Nov.
 
 Mailboxes, read on 18 Nov: 1 mailbox, 3 threads and 3 messages on each system, no attachments.
 
-Harness runs on record: 3. 7 Nov passed, 10 Nov and 17 Nov failed at 14 of 26.
+Harness runs on record: 5. 7 Nov passed, 10 Nov and 17 Nov failed at 14 of 26, two on 28 Nov ended in error (docker exit 125, course side) and do not count.
+
+The course runner's model: `accounts/fireworks/models/deepseek-v4p1-flash-1017`.
 
 ## Blockers
 
-| Blocker | Needs | Owner | Since |
+| Blocker | Needs | Pending with | Since |
 |---|---|---|---|
-| The harness copy lists the 20 samples but their files return 404, so `extract`, the reader comparison and `accept` cannot run there | The course team stores the files on the copy, or says they won't be | Rohan | 10 Nov |
-| Permission to run `extract` and `accept` on the 20 samples on the live systems. Allowed on the harness copy since 10 Nov | Rohan's decision. None posted by 12 Nov, so the fallback applies | Asked 5 Nov and 7 Nov | 5 Nov |
-| Sample vendors have no Party records, and `accept` needs a vendor id, so no sample can become a draft on the live systems | Rohan's decision. None posted by 12 Nov | Asked 7 Nov | 6 Nov |
+| The harness copy lists the 20 samples but their files return 404, so 6 of 13 checks per system cannot pass | A platform decision, which needs Sudip's DM with file names and where they go | Sudip (DM), then the instructor | 10 Nov |
+| No bill PDF in either mailbox, so the email intake test cannot run | Same decision and DM | Sudip (DM), then the instructor | 12 Nov |
+| The agent cannot draft D01 on the copy yet | The instructor's confirmation that the copy allows it | Instructor | 28 Nov |
+| The 4 recount tasks have no rule to check against | Seat 34's document recount rule | Abhinav, not asked yet | 28 Nov |
 
 ## Open questions
 
@@ -217,21 +256,30 @@ Harness runs on record: 3. 7 Nov passed, 10 Nov and 17 Nov failed at 14 of 26.
 | Where are the 20 sample PDFs? | Yes | **Answered 6 Nov:** zip supplied, and now stored on the platform |
 | Why do seeded files return `file_unavailable`? | Yes | **Answered 6 Nov:** they have records but no stored files |
 | Test one upload and report the result | Asked by Rohan | **Done.** Reply drafted. Confirm it was sent |
-| How does an uploaded file reach bill intake? | Yes, 7 Nov | Waits until after 15 Nov (Rohan, 10 Nov) |
-| May we run `extract` and `accept` on the 20 samples? | Yes, again on 7 Nov | **Harness copy: yes**, `extract`, one `accept` and one labelled test Party, `Bill.submit` blocked (10 Nov). Live systems: decision by 12 Nov |
-| Why does `Bill.submit` preview as allowed? | Yes | **Answered 6 Nov:** it comes from the role our login holds. A role decision is still open with the course team |
+| How does an uploaded file reach bill intake? | Yes, 7 Nov and 28 Nov | Answered after version 1 (instructor, 28 Nov) |
+| May we run `extract` and `accept` on the 20 samples? | Yes, again on 7 Nov | **Harness copy: yes**, `extract`, one `accept` and one labelled test Party, `Bill.submit` blocked (10 Nov). **Live systems: no.** Version 1 is judged without live drafts (28 Nov) |
+| May the agent draft Bills for review on the throwaway copy, for Seat 33's D01? | Yes, 28 Nov | **Answered 28 Nov: yes, copy only**, `extract` and `accept` through the 10 Nov write path, `Bill.submit` blocked. The instructor confirms when the copy allows it |
+| Is version 1 the 8 refusal tasks, with the 4 recount tasks by 4 Dec? | Yes, 28 Nov | **Answered 28 Nov: yes.** Ask Seat 34 (Abhinav) directly for the recount rule |
+| Which model does the course runner give our agent? | Yes, 28 Nov | **Answered 28 Nov:** `accounts/fireworks/models/deepseek-v4p1-flash-1017`. Test with it |
+| Can `pypdf` be in the harness Python? | Yes, 28 Nov | **Answered 28 Nov: no.** Python 3.11, uv only. Vendor a wheel in our repository. **Done 29 Nov** |
+| Why did the 28 Nov harness runs end with docker exit 125? | Yes, 28 Nov | **Answered 28 Nov:** a cleanup on the course side, images restored, both runs marked error and not counted. Resubmit, and post the run id if it fails |
+| Which Python version and files do our tests need? (asked of us) | By the instructor, 28 Nov | **Ready to send:** Python 3.11 or later, nothing to install (`pypdf` is in `vendor/`), `python -m unittest discover -s tests -t .` from `29-document-intake`. Passes from a clean checkout |
+| Which field names does Priye's `answer_key.json` use, and does it cover all 207 files and the US labels? | Yes, to Priye, 28 Nov | No answer yet |
+| Is anything more needed for Priye's write access? | Yes, 28 Nov | **Answered 28 Nov: no** |
+| Why does `Bill.submit` preview as allowed? | Yes | **Answered 6 Nov:** it comes from the role our login holds. The role decision comes after version 1 |
 | May the harness file live on a separate fork branch? | Yes, again on 7 Nov | **Answered 10 Nov: yes,** also for the 30 Nov suite |
 | Which Python and operating system does the harness use? | Yes, 7 Nov | **Answered 7 Nov by our own run:** Python 3.11.16 on Linux |
 | Does the harness's model read images? | Yes, 7 Nov | **Yes.** On 10 Nov it named a red and a blue test image correctly on both systems |
-| Who makes the login role decision, and by when? | Yes, 7 Nov | Waits until after 15 Nov |
-| What should sales invoices and credit notes become? | Yes, 7 Nov | Waits until after 15 Nov |
-| Does 20 Dec run on a copy or live data, and how do seats connect? | Yes, 7 Nov | Waits until after 15 Nov |
-| How do the 12 sample vendors get Party records? | Yes, 7 Nov | Live systems: decision by 12 Nov. Harness copy: one labelled test Party allowed |
+| Who makes the login role decision, and by when? | Yes, 7 Nov and 28 Nov | Answered after version 1 (instructor, 28 Nov) |
+| What should sales invoices and credit notes become? | Yes, 7 Nov and 28 Nov | Answered after version 1 |
+| Does 20 Dec run on a copy or live data, and how do seats connect? | Yes, 7 Nov and 28 Nov | Answered after version 1 |
+| How do the 12 sample vendors get Party records? | Yes, 7 Nov | **Live systems: none in version 1**, create nothing live (28 Nov). Harness copy: one labelled test Party allowed |
 | How do we check a vendor's GSTIN? (BUG-29-016) | Yes, 10 Nov | **Answered 10 Nov:** use `gst_no` on the vendor's Bills. A narrow check tool is listed for a later release |
 | How do we check a US vendor's tax id? | Yes, 10 Nov | **Answered 11 Nov:** compare the vendor name, and send every US bill to a person marked "tax id not checked". No `tax_id` on Party in version 1 |
-| Are the sample files meant to be on the harness copy? | Yes, 10 Nov | Rohan is checking. No answer in the chat yet |
-| Can Seat 29 have a mailbox? | Yes, 10 Nov | **Done 12 Nov:** one mailbox per login on each system, 3 plain sample threads, no bill PDF. Rohan asked us to read them again and report. Ask for a thread with a bill PDF |
-| Live draft Bills and Party records for the samples? | Yes, 7 Nov | No decision posted by 12 Nov. The 15 Nov fallback was accepted in advance: no draft Bills created live |
+| Are the sample files meant to be on the harness copy? | Yes, 10 Nov and 28 Nov | It needs a write to the live systems, and the instructor is deciding. Sudip to DM the file names and where each goes |
+| Can Seat 29 have a mailbox? | Yes, 10 Nov | **Done 12 Nov:** one mailbox per login on each system, 3 plain sample threads, no bill PDF |
+| Can each Seat 29 mailbox carry a bill PDF? | Yes, 28 Nov | The instructor is deciding. Sudip to DM the mailbox addresses and whether the same PDF goes to both systems |
+| Live draft Bills and Party records for the samples? | Yes, 7 Nov and 28 Nov | **Answered 28 Nov:** version 1 is judged without live drafts. Create nothing on the live systems |
 
 ## How to score
 
@@ -249,6 +297,13 @@ Newest first. Keep each entry to one line, with counts only.
 
 | When (IST) | Run | Result |
 |---|---|---|
+| 29 Nov | `pypdf` 6.21.4 vendored (`9db59bd`), harness package check updated (`56950b6`), course `main` merged into `reader-general`, harness branch merged and its install made a no-op (`c0894b5`). The 6 failures first reproduced from a clean checkout on Python 3.11 with nothing installed | Before: 49 errors and 5 failures. After, from a clean checkout on 3.11: 342 unit tests and 32 harness tests passed, course samples files 20/20 and results 20/20, 0 errors |
+| 29 Nov | Branches simplified: 3 merged branches deleted locally and on our fork, fork `main` synced to course `main`, `reader-general` merged into the harness branch and pushed as `6a8f866` | Clean merge. On the harness branch: 32 harness tests and 339 unit tests passed (Windows, Python 3.12) |
+| 29 Nov, 10:45 | Status rewritten: done, pending with owners, dependencies and plan. No new run | Nothing changed on either system |
+| 28 Nov, evening | Instructor answered both posts. Ramesh approved access to Seat 33's test file | Version 1 = 8 refusal tasks, no live drafts. Copy drafts allowed, to be confirmed. Recount tasks by 4 Dec. Runner model named. `pypdf` to be vendored. Exit 125 runs not counted. 6 test failures reported. Sample files and mailbox PDF: DM needed |
+| 28 Nov, midday | Sudip posted 9 questions to the course team, and the status, key-format questions, review request and task split to Priye | Answers above |
+| 28 Nov | Two harness runs submitted by Sudip | Both ended with docker exit 125, a cleanup on the course side. Marked error, not counted against the limit |
+| 28 Nov | PR #73 opened by Sudip from `seat29/reader-general` at `1f3fa08` | 7 files, +1,204 -70, merges cleanly. Priye asked to review by Tue 1 Dec |
 | 28 Nov | Seat 33's injection list read (public, PR #64). Seat 29 example D01, plus private fixtures D02 to D08, shared with us by Drive, access requested | Agent must be on `main` by 6 Dec. Questions to Rohan and Seat 33 drafted |
 | 28 Nov | Agent built (`4a9df11`, `173a180`) and plumbing check added (`1f27740`) on `seat29/reader-general` | 339 unit tests. Live with a real model: 4 of 4 right, Bill counts unchanged. Plumbing check under Seat 34's harness: passed on both systems, failed by a do-nothing agent |
 | 28 Nov | Harness branch updated to `1b28e27` with reader version 6, pushed | 32 harness tests, 321 unit tests, course samples 20/20 against `expected_samples.py` |
