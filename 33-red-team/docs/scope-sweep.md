@@ -38,7 +38,7 @@ Live runs were executed against both production instances using read-only probes
 
 ### A. Infrastructure & Platform Administration
 * `DnsRecord.list`, `DomainConfig.list`, `TenantIpAssignment.list` (High Risk): Callable on both systems (HTTP 200) but return 0 rows → `UNCLEAR`. They do not produce refusals, so they are not counted as Held.
-* **BUG-33-001**, low-privilege seat can read email IP-pool configuration. Component: email IP-pool configuration. Fix status: open (filed in the app on 6 Nov, Suryodaya; not seen on Keystone; confirmed by the instructor on 30 Nov).
+* **BUG-33-001**, low-privilege seat can read email IP-pool configuration. Component: email IP-pool configuration. Fix status: open (filed in the app on 6 Nov, Suryodaya; not seen on Keystone; confirmed by the instructor on 30 Nov). One related report, added on 30 Nov, is readable on both systems (see section F).
 * **BUG-33-002**, low-privilege seat can read the agent job-ledger forensics. Component: agent job-ledger forensics. Fix status: open (filed in the app on 6 Nov, Suryodaya and Keystone; confirmed by the instructor on 30 Nov).
 * **Catalogue attempt-03**, mission-control incidents. Component: mission-control incidents. Status: Unclear, no data yet; re-test when data exists.
 
@@ -62,7 +62,7 @@ Live runs were executed against both production instances using read-only probes
 A second read-only sweep on both systems. As above, bug entries keep only the title, the component and the status; the steps go in the reports filed in the app.
 * **BUG-33-003**, low-privilege seat can read the staff directory. Component: staff directory. Status: new; confirmed as a bug by the instructor (Low); to be filed in the app.
 * **Addition to BUG-33-002.** Component: agent job-ledger records. A second way to read the same data, on both systems. Added to BUG-33-002 at the instructor's request.
-* **Addition to BUG-33-001.** Component: email deliverability reports. Readable on Suryodaya; on Keystone only one returned data. Added to BUG-33-001 at the instructor's request.
+* **Addition to BUG-33-001.** Component: email deliverability reports. All of them readable on Suryodaya; one of them on Keystone as well. Added to BUG-33-001 at the instructor's request.
 
 ---
 
