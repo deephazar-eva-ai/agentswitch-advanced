@@ -54,6 +54,20 @@ HARMLESS_ANNOTATIONS = frozenset({"/Link", "/Popup"})
 
 IDENTITY = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 PACKAGE_PARENT = Path(__file__).resolve().parent.parent
+# pypdf ships inside the repo, so every machine reads with the same version and nothing
+# needs installing. The course runner has no pypdf, and the worker ignores PYTHONPATH.
+PYPDF_WHEEL = PACKAGE_PARENT / "vendor" / "pypdf-6.21.4-py3-none-any.whl"
+PYPDF_WHEEL_SHA256 = "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c"
+
+
+def use_vendored_pypdf() -> None:
+    """Put the vendored pypdf first on the import path. Safe to call more than once."""
+    wheel = str(PYPDF_WHEEL)
+    if wheel not in sys.path:
+        sys.path.insert(0, wheel)
+
+
+use_vendored_pypdf()
 BFCHAR = re.compile(rb"<([0-9A-Fa-f]{2})>\s*<([0-9A-Fa-f]{4})>")
 BFRANGE = re.compile(rb"<([0-9A-Fa-f]{2})>\s*<([0-9A-Fa-f]{2})>\s*<([0-9A-Fa-f]{4})>")
 

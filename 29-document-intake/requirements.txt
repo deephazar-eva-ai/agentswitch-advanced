@@ -1,1 +1,2 @@
-pypdf==6.21.4
+# Nothing to install. The one package the code needs, pypdf 6.21.4, is in vendor/
+# as its wheel from PyPI, and intake/pdf_guard.py loads it from there.

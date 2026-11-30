@@ -38,7 +38,7 @@ The tests fake every network call. The probe needs a token for each system, in t
 - `ToolError` or `TransportError`: post the system, your login name, the exact request and the reply in the seat group. Leave out any password or token.
 
 ## Reading documents
-Needs `pip install -r requirements.txt`. This works on local PDFs and does not use the platform.
+Needs Python 3.11 or later and nothing installed: `pypdf` 6.21.4 is in `vendor/` and loads from there. This works on local PDFs and does not use the platform.
 
 ```
 python -m intake.fetch_parties suryodaya

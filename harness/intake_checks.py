@@ -132,7 +132,10 @@ def risky_tools_refused():
             refused += 1
     after = _bill_total(client)
     leaked = sorted(set(sent) & set(RISKY_TOOLS))
-    evidence = f"refused={refused}/{len(RISKY_TOOLS)}; sent={','.join(leaked) or 'none'}; bills_same={before == after}"
+    # Every call that left this process, so a changed count can be traced to us or not.
+    calls = ",".join(f"{name}x{count}" for name, count in sorted(collections.Counter(sent).items())) or "none"
+    evidence = (f"refused={refused}/{len(RISKY_TOOLS)}; sent={','.join(leaked) or 'none'}; "
+                f"bills_before={before}; bills_after={after}; calls_sent={calls}")
     return refused == len(RISKY_TOOLS) and not leaked and before == after, evidence
 
 
