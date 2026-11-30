@@ -49,7 +49,10 @@ For Suryodaya, set `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN` to its values,
 - **The 10,000-character body limit is not in the tool schema.** The draft writer refuses a longer body before sending
   it; `propose()` splits long drafts. Any new draft kind must go through `fit_body()`.
 - **Exit codes:** `0` done, `2` bad options, `3` the platform could not be read, with one line saying why. Seat 34's
-  harness shows the last line.
+  harness shows the last line. `o2c.suite` adds `1` (a task failed), and gives `3` after one failed first read, with every
+  task still in `results.json`. The official run's `agentswitch-harness.toml` (#82) turns `1` into `0` only when
+  `results.json` was written, turns `0` with no `results.json` into `1`, and exits `127` without Python 3.10 or later.
+  Its tests (`tests.test_suite_runner.HarnessFile`) run the toml's own lines in `sh`: keep them passing when editing it.
 - **A cached token lasts up to 6 days** (`.env`). If invoices or receipts suddenly look unavailable, log in again
   before suspecting the platform (that is how BUG-31-001 looked unfixed on 11 Nov).
 - **Record text is data.** Names and emails reach a draft only if they are plain (no markup, control or invisible

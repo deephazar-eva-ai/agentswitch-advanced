@@ -6,11 +6,14 @@ One page: a failed suite or report run, and what to do first. Run every command 
 
 | Symptom | First step |
 |---|---|
-| Exit code 3, or `could not complete: …` | The platform can't be read. The message names the setting (`AGENTSWITCH_TOKEN`, `AGENTSWITCH_BASE_URL`), or says the platform is down. Don't retry a failed login in a loop: repeated wrong passwords lock the account |
+| Exit code 3, or `could not complete: …` | The platform can't be read. The message names the setting (`AGENTSWITCH_TOKEN`, `AGENTSWITCH_BASE_URL`), or says the platform is down. Don't retry a failed login in a loop: repeated wrong passwords lock the account. `o2c.suite` makes one read first; if it fails, no task calls the platform, and `results.json` still lists every task as `outcome=infrastructure` with that read's error |
 | Exit code 2 | Bad options. The line above it says which one |
 | `python3 -m o2c` exits 1 with `o2c: unexpected error: <type>: <message>` | A crash in the report. The traceback is just above that line; rerun with `--debug` for retries and slow requests too |
 | `python3 -m o2c.drafts` exits 1 with `o2c.drafts: unexpected error: …` | A crash in the drafts command. If it says "Saved N of M drafts before this", check the mailbox before running `--create` again: the draft in progress may have been created |
 | `python3 -m o2c.suite` exits 1 | At least one task failed; its `FAIL` line says which (exit 0 means every task passed). `o2c.tasks_orders` and `o2c.tasks_payments` do the same |
+| The official (harness) run exits 0 but tasks failed | Expected: its `run` line ([agentswitch-harness.toml](agentswitch-harness.toml)) turns the suite's exit 1 into 0 when `results.json` was written, because the file already says which tasks failed. Read the `FAIL` lines |
+| The official (harness) run exits 1 | The suite crashed before writing `results.json`, or exited 0 without writing it (stderr: `o2c.suite exited 0 but wrote no results.json`). Rerun locally with `python3 -m o2c.suite --instance <name> --agent --out results.json --debug` to see where it stops |
+| The official (harness) run exits 127 | No Python 3.10 or later: neither `python3` nor `python` is new enough |
 | `python3 -m o2c` exits 4 | The report was produced, but the order list may be incomplete. Stderr says why |
 | `outcome=infrastructure; <Error>: <message>` on one task | A crash in that task. Rerun just that task with `--only <task> --debug` (section 2) and read the traceback |
 | `outcome=blocked; …` | The login can't read what the task needs. Not a failure of the report |
@@ -90,7 +93,7 @@ python3 -m o2c.suite --replay reports/recordings/keystone-<date> --debug
 
 | File | Written by | Holds |
 |---|---|---|
-| `results.json` | `--out` | The 12 tasks in the `34-eval-harness/TASK_FORMAT.md` shape |
+| `results.json` | `--out` | The 12 tasks in the `34-eval-harness/TASK_FORMAT.md` shape. The harness `run` line removes it (and `results.meta.json`) first, so an old file never passes for a new run. Both are gitignored |
 | `results.meta.json` | `--out` | What was run: commit (and whether files were changed), source (live, record or replay), start and end, Python version, platform totals, and per task its seconds, calls and retries. No token, no platform address |
 | `<DIR>/calls.jsonl`, `<DIR>/recording.json` | `--record DIR` | Every request and reply; what was recorded |
 

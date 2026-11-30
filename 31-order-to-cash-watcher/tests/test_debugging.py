@@ -22,15 +22,17 @@ TOKEN = "tok-SECRET-123"
 class Scripted(C.Client):
     """A client whose platform fails `fails` times with HTTP 503, then answers each Deal-style
     list with the next list in `lists`. No network, no real waiting."""
-    def __init__(self, fails=0, lists=([],), reject=False):
+    def __init__(self, fails=0, lists=([],), reject=False, fail_methods=None):
         super().__init__("http://x", TOKEN)
         self.fails, self.lists, self.reject, self._sleep = fails, list(lists), reject, lambda s: None
+        self.fail_methods, self.posts = fail_methods, []
 
     def _post(self, body):
         msg = json.loads(body)
+        getattr(self, "posts", []).append(msg["method"])
         if self.reject:
             raise urllib.error.HTTPError("http://x/api/mcp", 401, "Unauthorized", {}, None)
-        if self.fails:
+        if self.fails and msg["method"] in (getattr(self, "fail_methods", None) or (msg["method"],)):
             self.fails -= 1
             raise urllib.error.HTTPError("http://x/api/mcp", 503, "Service Unavailable", {}, None)
         if msg["method"] == "tools/list":
@@ -280,10 +282,92 @@ class RunAndSuite(Base):
         self.assertEqual(suite.meta_path("runs/results.json"), Path("runs/results.meta.json"))
         self.assertEqual(suite.meta_path("out"), Path("out.meta.json"))
 
+    def run_main_on(self, client, tasks=None, extra=()):
+        """suite.main() on a live-style client: (exit code, results.json, stderr)."""
+        err = io.StringIO()
+        tasks = tasks or [("overdue_invoices", "T5", ok_task), ("unapplied_payments", "T7", ok_task)]
+        with mock.patch.dict("os.environ", {"AGENTSWITCH_BASE_URL": "https://example.invalid",
+                                            "AGENTSWITCH_TOKEN": TOKEN}, clear=True), \
+                mock.patch.object(suite, "Client", lambda: client), mock.patch.object(suite, "all_tasks", lambda: tasks), \
+                redirect_stdout(io.StringIO()), redirect_stderr(err), self.assertRaises(SystemExit) as ran:
+            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--out", str(self.tmp / "results.json"),
+                        *extra])
+        return ran.exception.code, json.loads((self.tmp / "results.json").read_text()), err.getvalue()
+
+    def test_a_platform_that_cannot_be_read_exits_3_and_still_lists_every_task(self):
+        # Seat 31 harness PR: Client() only checks the settings, so a platform that is down, or a rejected
+        # token, used to end in exit 1 like an ordinary failed task. Now it is exit 3, with every task still
+        # in results.json as an infrastructure failure, and the reason as the last line on stderr. The tasks
+        # make no platform call after that, so a platform that hangs can't use up the harness timeout.
+        for why, client, reads in (("platform down (503 every time)", Scripted(fails=10_000), None),
+                                   ("token rejected (401), never retried", Scripted(reject=True), 1)):
+            with self.subTest(why=why):
+                code, results, err = self.run_main_on(client)
+                self.assertEqual(code, C.EXIT_PLATFORM)
+                self.assertEqual([t["id"] for t in results["tasks"]],
+                                 ["keystone:overdue_invoices", "keystone:unapplied_payments"])
+                for t in results["tasks"]:
+                    self.assertFalse(t["passed"])
+                    self.assertEqual(t["score"], 0.0)
+                    self.assertTrue(t["evidence"].startswith("outcome=infrastructure; "), t["evidence"])
+                self.assertTrue(err.strip().splitlines()[-1].startswith("o2c.suite: could not complete:"), err)
+                self.assertNotIn(TOKEN, err)
+                self.assertEqual(set(client.posts), {"tools/list"})           # no task reached the platform
+                self.assertLess(len(client.posts), 10)                        # the first read's retries are bounded
+                if reads is not None:
+                    self.assertEqual(len(client.posts), reads)
+                meta = json.loads((self.tmp / "results.meta.json").read_text())   # the run is still described
+                self.assertEqual(sorted(meta["tasks"]), ["keystone:overdue_invoices", "keystone:unapplied_payments"])
+                self.assertTrue(all(t["calls"] == 0 for t in meta["tasks"].values()), meta["tasks"])
+
+    def test_a_failed_first_read_with_only_lists_just_the_named_tasks(self):
+        tasks = [("overdue_invoices", "T5", ok_task), ("unapplied_payments", "T7", ok_task)]
+        err = io.StringIO()
+        with mock.patch.dict("os.environ", {"AGENTSWITCH_BASE_URL": "https://example.invalid",
+                                            "AGENTSWITCH_TOKEN": TOKEN}, clear=True), \
+                mock.patch.object(suite, "Client", lambda: Scripted(reject=True)), \
+                mock.patch.object(suite, "all_tasks", lambda: tasks), \
+                redirect_stdout(io.StringIO()), redirect_stderr(err), self.assertRaises(SystemExit) as ran:
+            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--only", "unapplied_payments",
+                        "--out", str(self.tmp / "results.json")])
+        self.assertEqual(ran.exception.code, C.EXIT_PLATFORM)
+        results = json.loads((self.tmp / "results.json").read_text())
+        self.assertEqual([t["id"] for t in results["tasks"]], ["keystone:unapplied_payments"])
+
+    def test_a_failed_first_read_is_named_with_debug(self):
+        code, _, err = self.run_main_on(Scripted(reject=True), extra=["--debug"])
+        self.assertEqual(code, C.EXIT_PLATFORM)
+        self.assertIn("the first platform read", err)
+        self.assertNotIn(TOKEN, err)
+
+    def test_a_recorded_run_makes_no_extra_first_read(self):
+        # Record and replay make exactly the reads the tasks make, so recordings made before this change
+        # still replay: no tools/list probe is added in front of them.
+        folder = self.tmp / "rec-probe"
+        client = Recording(folder)
+        client.posts = []
+        with mock.patch.dict("os.environ", {"AGENTSWITCH_BASE_URL": "https://example.invalid",
+                                            "AGENTSWITCH_TOKEN": TOKEN}, clear=True), \
+                mock.patch.object(suite, "RecordingClient", lambda *a, **k: client), \
+                mock.patch.object(suite, "all_tasks", lambda: [("overdue_invoices", "T5", ok_task)]), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ran:
+            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--record", str(folder)])
+        self.assertEqual(ran.exception.code, 0)
+        self.assertEqual(client.posts, ["tools/call"])
+
+    def test_the_first_read_does_not_change_an_ordinary_run(self):
+        # A platform that answers: exit 0 when every task passes, 1 when one fails, as before.
+        self.assertEqual(self.run_main_on(Scripted())[0], 0)
+        failing = [("overdue_invoices", "T5", ok_task),
+                   ("unapplied_payments", "T7", lambda ctx: {"passed": False, "score": 0.0, "evidence": "no"})]
+        self.assertEqual(self.run_main_on(Scripted(), failing)[0], tasks_payments.EXIT_FAILED)
+        # One brief platform error on the first read is retried, and the run goes on as normal.
+        self.assertEqual(self.run_main_on(Scripted(fails=1))[0], 0)
+
     def test_main_writes_meta_without_token_or_address_and_results_keep_their_shape(self):
         env = {"AGENTSWITCH_BASE_URL": "https://example.invalid", "AGENTSWITCH_TOKEN": TOKEN}
         err = io.StringIO()
-        with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(suite, "Client", lambda: Scripted(fails=1)), \
+        with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(suite, "Client", lambda: Scripted(fails=1, fail_methods={"tools/call"})), \
                 mock.patch.object(suite, "all_tasks", lambda: [("overdue_invoices", "T5", ok_task)]), \
                 redirect_stdout(io.StringIO()), redirect_stderr(err), self.assertRaises(SystemExit) as ran:
             suite.main(["--instance", "keystone", "--date", "2026-11-30", "--out", str(self.tmp / "results.json"), "--debug"])
