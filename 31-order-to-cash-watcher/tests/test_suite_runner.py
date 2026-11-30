@@ -118,5 +118,50 @@ class SuiteCli(unittest.TestCase):
         self.assertEqual(exc.exception.code, 2)
 
 
+
+class HarnessFile(unittest.TestCase):
+    """agentswitch-harness.toml, the file the course runner starts from (34-eval-harness/TASK_FORMAT.md)."""
+
+    SEAT = Path(__file__).resolve().parent.parent
+
+    def harness(self):
+        import tomllib
+        with open(self.SEAT / "agentswitch-harness.toml", "rb") as f:
+            return tomllib.load(f)
+
+    def test_keys_match_the_task_format(self):
+        h = self.harness()
+        self.assertEqual(set(h), {"install", "run", "results", "instances", "timeout_minutes"})
+        self.assertEqual(h["results"], "results.json")
+        self.assertEqual(h["instances"], ["suryodaya", "keystone"])
+        self.assertLessEqual(h["timeout_minutes"], 30)
+        self.assertIn("-m o2c.suite --agent --out results.json", h["run"])
+
+    def test_run_line_keeps_usage_and_platform_errors_and_reports_failed_tasks_as_0(self):
+        # Exit 1 means a task failed, which results.json already says; 2 (usage) and 3 (platform) must reach
+        # the runner unchanged. A stand-in python3 on PATH exits with each code in turn.
+        import shutil
+        import subprocess
+        sh = shutil.which("sh")
+        if sh is None:
+            self.skipTest("no POSIX sh")
+        run = self.harness()["run"]
+        for given, expected in ((0, 0), (1, 0), (2, 2), (3, 3)):
+            with self.subTest(suite_exit=given), tempfile.TemporaryDirectory() as tmp:
+                fake = Path(tmp) / "python3"
+                fake.write_text(f"#!{sh}\nexit {given}\n")
+                fake.chmod(0o700)
+                done = subprocess.run([sh, "-c", run], cwd=tmp, env={"PATH": f"{tmp}:/usr/bin:/bin"})
+                self.assertEqual(done.returncode, expected)
+
+    def test_install_line_needs_python_3_10(self):
+        import shutil
+        import subprocess
+        sh = shutil.which("sh")
+        if sh is None:
+            self.skipTest("no POSIX sh")
+        done = subprocess.run([sh, "-c", self.harness()["install"]], cwd=self.SEAT, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
 if __name__ == "__main__":
     unittest.main()
