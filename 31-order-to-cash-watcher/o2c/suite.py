@@ -260,6 +260,17 @@ def main(argv=None):
     except McpError as e:
         debug.crash(e, "o2c.suite")
         platform_failure("o2c.suite", e)
+    # Client() only checks the settings. One live read first, so a platform that is down or a rejected token
+    # ends in exit 3, as the docstring says, not exit 1 like an ordinary failed task (seat 31 harness PR; seat
+    # 30 found the same in its bug hunt BH-02). The tasks still run, so results.json lists every task, each an
+    # infrastructure failure. A recorded or replayed run makes exactly the reads it recorded, so it is left as is.
+    platform_error = None
+    if not (args.record or args.replay):
+        try:
+            client.tool_names()
+        except McpError as e:
+            debug.crash(e, "the first platform read")
+            platform_error = e
 
     report_date = args.date or report.today_ist()
     source_name = "replay" if args.replay else "record" if args.record else "live"
@@ -299,6 +310,8 @@ def main(argv=None):
     for r in out["tasks"]:
         print(display_text(f"{'PASS' if r['passed'] else 'FAIL'} {r['score']:.1f} {r['id']}: {r['evidence']}"))
     print(out["summary"])
+    if platform_error is not None:
+        platform_failure("o2c.suite", platform_error)
     raise SystemExit(exit_code(out["tasks"]))
 
 
