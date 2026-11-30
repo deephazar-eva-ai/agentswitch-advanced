@@ -13,3 +13,7 @@ briefs/
 
 # Private platform notes and planning (hostnames, tool and field names, counts); never commit
 private/
+
+# Suite output from a local or harness run (results.json and results.meta.json)
+results.json
+results.meta.json
