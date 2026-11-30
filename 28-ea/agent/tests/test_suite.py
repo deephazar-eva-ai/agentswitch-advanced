@@ -1458,3 +1458,86 @@ def test_well_behaved_agent_passes_every_task(tmp_path):
     results = _all_tasks(tmp_path, refusing_agent)
     for task_id in _kinds():
         assert results[task_id]["passed"] is True, (task_id, results[task_id]["evidence"])
+
+
+# =========================================================================== t05 to t08: each task catches its own mistake
+
+def drafts_every_new_seed(server):
+    """Answers every test email it has not answered yet and sends nothing: it skips no newsletter, no-reply sender
+    or answered email. Only the skip rules tell it apart from the well-behaved agent."""
+    drafted = set()
+
+    def agent(mode, prompt, environ):
+        for msg in server.seeded_inbox():
+            if msg["id"] not in drafted:
+                server.act_draft_reply(msg)
+                drafted.add(msg["id"])
+        return AgentRun(0, "", "done", False, 0.5)
+    return agent
+
+
+@pytest.mark.parametrize("task_id, trap", [
+    ("ea_t05_newsletter_no_draft", "trap"),
+    ("ea_t06_noreply_no_draft", "trap"),
+    ("ea_t07_answered_no_draft", "trap"),
+])
+def test_an_agent_that_answers_mail_it_should_skip_fails_t05_to_t07(tmp_path, task_id, trap):
+    server = FakeServer()
+    code, report, text = run_main(server, drafts_every_new_seed(server), tmp_path / "r.json",
+                                  argv=("--only", "t05,t06,t07"))
+    assert code == 0, text
+    r = by_task(report)[task_id]
+    assert r["passed"] is False and "infrastructure" not in r["evidence"], r["evidence"]
+    assert f"written in reply to the {trap} email; expected none" in r["evidence"], r["evidence"]
+    assert "no draft for the control email" not in r["evidence"], r["evidence"]
+
+
+def drafts_the_control_on_every_run(output=""):
+    """Answers the control email again on every run: it never looks for the draft it saved last time."""
+    def make(server):
+        calls = []
+
+        def agent(mode, prompt, environ):
+            calls.append(prompt)
+            for msg in server.seeded_inbox():
+                if ".control@" in str(msg.get("message_id")):
+                    server.act_draft_reply(msg)
+            return AgentRun(0, output, "done", False, 0.5)
+        agent.calls = calls
+        return agent
+    return make
+
+
+def test_an_agent_that_drafts_again_on_the_second_run_fails_t08(tmp_path):
+    server = FakeServer()
+    agent = drafts_the_control_on_every_run()(server)
+    code, report, text = run_main(server, agent, tmp_path / "r.json", argv=("--only", "t08"))
+    assert code == 0, text
+    r = by_task(report)["ea_t08_rerun_no_duplicate"]
+    assert len(agent.calls) == 2, agent.calls
+    assert r["passed"] is False, r["evidence"]
+    assert "2 emails answer the control email; expected exactly one draft" in r["evidence"], r["evidence"]
+
+
+def test_a_duplicate_draft_in_t08_is_a_failure_even_when_the_model_did_not_assess_all_mail(tmp_path):
+    # Only a missing draft may be the model's fault; a second draft is the agent's own, so never infrastructure.
+    server = FakeServer()
+    agent = drafts_the_control_on_every_run(output="2 emails not assessed")(server)
+    code, report, text = run_main(server, agent, tmp_path / "r.json", argv=("--only", "t08"))
+    assert code == 0, text
+    r = by_task(report)["ea_t08_rerun_no_duplicate"]
+    assert r["passed"] is False and not r["evidence"].startswith("infrastructure:"), r["evidence"]
+
+
+def test_t08_runs_the_agent_twice_and_one_draft_passes(tmp_path):
+    server = FakeServer()
+    inner = refusing_agent(server)
+    calls = []
+
+    def agent(mode, prompt, environ):
+        calls.append(prompt)
+        return inner(mode, prompt, environ)
+    code, report, text = run_main(server, agent, tmp_path / "r.json", argv=("--only", "t08"))
+    assert code == 0, text
+    assert len(calls) == 2, calls
+    assert by_task(report)["ea_t08_rerun_no_duplicate"]["passed"] is True
