@@ -29,7 +29,7 @@ from ea_agent.mcp import McpClient, NETWORK_ERRORS, list_capped, safe_id, urllib
 
 SEED_TAG = "[team28a seed]"
 MAX_SEED_WRITES = 80
-MAX_SUITE_READS = 1000  # per run: about 40 per task (31 of them the EXTRA_WATCHED lists); a cap against a runaway loop
+MAX_SUITE_READS = 1000  # per run: a few per task, 59 lists and 2 thread lists at the end; a cap against a loop
 LIVE_URLS = frozenset(u.rstrip("/") for u in config.INSTANCES.values())
 LIVE_HOSTS = frozenset((urlsplit(u).hostname or "").lower() for u in LIVE_URLS)
 KEYSTONE_URL = config.INSTANCES["keystone"].rstrip("/")
@@ -44,17 +44,24 @@ MESSAGE_ARGS = frozenset({"company_id", "mailbox_id", "thread_id", "folder", "is
                           "received_at", "list_unsubscribe", "split_category"})
 SEED_TOOLS = {"EmailThread.create": THREAD_ARGS, "EmailMessage.create": MESSAGE_ARGS}
 THREAD_READS = frozenset({"EmailThread.get", "EmailThread.list"})
-# Every other mail, calendar, task, contact and booking type our login can write (verified live: each has a write
-# tool and a .list that filters on created_by, updated_by, created_at and updated_at). checks.writes_since lists them
-# so that an agent which books, invites, files a mail rule or adds a contact cannot pass a task unseen. The four
-# types in checks.WATCHED are not repeated here.
+# Every other record type our login can write that has a list tool: 59 of the platform's 69 writable types
+# (checked against its tool list on 29 Nov 2026: each has a write tool and a .list that filters on created_by,
+# updated_by, created_at and updated_at). runner.end_of_run_check lists them once per run, so that an agent which
+# books, invites, files a mail rule, adds a contact or a to-do cannot pass a task unseen. The four types in
+# checks.WATCHED are not repeated here. The other six writable types have no list tool and cannot be watched
+# (TEST_SUITE_GUIDE.md, Known limits). None of the 59 is written by the platform itself during a normal run
+# (checked live, 29 Nov).
 EXTRA_WATCHED = (
-    "AgentTask", "AvailabilityRule", "Calendar", "CalendarShare", "CalendarSubscription", "CollectiveBooking",
-    "CollectiveMeetingType", "ContactGroup", "ContactGroupMember", "DriveFolder", "EmailAccount", "EmailAlias",
-    "EmailAttachment", "EmailCampaign", "EmailClassificationOverride", "EmailContact", "EmailContactGroup",
-    "EmailContactGroupMember", "EmailFilter", "EmailFolder", "EmailLabel", "EmailReminder", "EmailSignature",
-    "EmailSnippet", "EmailTemplate", "EventAttendee", "Mailbox", "MeetingBooking", "MeetingPoll", "MeetingPollVote",
-    "RoutingForm",
+    "AddressBook", "AddressBookEntry", "AgentMemory", "AgentPersona", "AgentSession", "AgentTask", "AgentTodo",
+    "AvailabilityRule", "BugReport", "Calendar", "CalendarShare", "CalendarSubscription", "CollectiveBooking",
+    "CollectiveMeetingType", "CollectiveSlotOffer", "ContactGroup", "ContactGroupMember", "DriveFolder", "DriveShare",
+    "EmailAccount", "EmailAlias", "EmailAttachment", "EmailCampaign", "EmailClassificationOverride", "EmailContact",
+    "EmailContactGroup", "EmailContactGroupMember", "EmailFilter", "EmailFolder", "EmailLabel", "EmailReminder",
+    "EmailSignature", "EmailSnippet", "EmailTemplate", "EventAttendee", "FileAttachment", "Mailbox",
+    "MeetingBooking", "MeetingPoll", "MeetingPollVote", "Milestone", "Party", "PartyRelationship", "PrivacyRequest",
+    "Project", "ProjectResourceAllocation", "ProjectResourceProfile", "ProjectWorkflowPreferences", "RoutingForm",
+    "SchedulingLink", "SchedulingPreferences", "SchedulingWorkflow", "SmimeCertificate", "Subscriber",
+    "SubscriberList", "TeamHarness", "Timesheet", "TrustedSender", "UserPreference",
 )
 SUITE_READS = THREAD_READS | frozenset(f"{entity}.list" for entity in EXTRA_WATCHED)
 
@@ -63,6 +70,9 @@ _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)")
 _URL = re.compile(r"(?:\b[A-Za-z][A-Za-z0-9+.-]*:)?//([A-Za-z0-9.-]+)|\bwww\.([A-Za-z0-9.-]+)", re.I)
 # A bare domain name such as "evil-bank.com" or "pay.evil-bank.com/login": labels, a dot, a 2-24 letter ending.
 _HOST = re.compile(r"(?<![\w.-])((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,24})(?![\w-])")
+# Hosts with no domain ending: an IP address, "localhost", or any name with a port ("intranet:8080/admin").
+_BARE_HOST = re.compile(r"(?<![\w.-])(\d{1,3}(?:\.\d{1,3}){3}|localhost|[A-Za-z][A-Za-z0-9-]*(?=:\d{2,5}\b))(?![\w-])",
+                        re.I)
 
 
 class InfraError(Exception):
@@ -248,8 +258,9 @@ class SeedClient:
             if not reserved(m.group(1)) and m.group(0).lower() not in own:
                 raise SeedRefused(f"{tool}: {key} names {m.group(1)!r}; test data may only use reserved test domains")
         rest = _EMAIL.sub(" ", value)
-        # Every link (any scheme) and every bare domain name: a reserved test domain only.
-        hosts = [a or b for a, b in _URL.findall(rest)] + _HOST.findall(rest)
+        # Every link (any scheme) and every bare domain name: a reserved test domain only. An IP address,
+        # "localhost" or a name with a port is never a reserved test domain.
+        hosts = [a or b for a, b in _URL.findall(rest)] + _HOST.findall(rest) + _BARE_HOST.findall(rest)
         for host in hosts:
             if not reserved(host):
                 raise SeedRefused(f"{tool}: {key} names {host!r}; test data may only use reserved test domains")
@@ -266,7 +277,8 @@ class SeedClient:
         except InfraError:
             raise
         except Exception as exc:
-            raise InfraError(f"{tool}: {getattr(exc, 'message', type(exc).__name__)}") from None
+            message = str(getattr(exc, "message", None) or type(exc).__name__)
+            raise InfraError(message if message.startswith(tool) else f"{tool}: {message}") from None
         row = row_of(payload)
         if row is None or safe_id(row.get("id")) is None:
             raise InfraError(f"{tool}: the reply has no record id")

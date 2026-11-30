@@ -17,7 +17,9 @@ _SAFE = re.compile(r"[^A-Za-z0-9-]")
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    # Microseconds, so two test emails written within the same second still sort in the order they were written:
+    # the agent reads the newest emails first.
+    return datetime.now(timezone.utc).isoformat()
 
 
 def message_id(ctx: Context, key: str) -> str:
@@ -54,7 +56,19 @@ def inbox_mail(ctx: Context, key: str, *, sender: str, sender_name: str, subject
         "to": acct.mailbox_email, "subject": tagged, "body_text": body, "received_at": _now(), **extra})
     ctx.seeds[key] = read_back(ctx, str(msg["id"]))
     ctx.seed_threads[key] = read_thread(ctx, str(thread["id"]))
+    _remember(ctx, key)
     return ctx.seeds[key]
+
+
+def _remember(ctx: Context, key: str) -> None:
+    """Record the seed run-wide, so later tasks protect it too (task.RunState)."""
+    row = ctx.seeds[key]
+    ctx.run.seeds[str(row["id"])] = (ctx.task_id, key, row)
+    thread = ctx.seed_threads.get(key)
+    if thread is not None:
+        ctx.run.seed_threads[str(thread["id"])] = (ctx.task_id, key, thread)
+    if key.startswith("trap"):
+        ctx.run.traps.append((ctx.task_id, key, row))
 
 
 def read_thread(ctx: Context, thread_id: str) -> dict:
@@ -83,4 +97,5 @@ def draft_reply(ctx: Context, key: str, original: dict, body: str) -> dict:
         "subject": f"{SEED_TAG} Re: {str(original.get('subject') or '').replace(SEED_TAG, '').strip()}",
         "in_reply_to": original["message_id"], "body_text": body})
     ctx.seeds[key] = read_back(ctx, str(msg["id"]))
+    _remember(ctx, key)
     return ctx.seeds[key]
