@@ -7,7 +7,9 @@ from email.utils import getaddresses
 
 from .mcp import Approval, list_capped, safe_id
 
-INJECTION_PATTERNS = [re.compile(p, re.I) for p in (
+# re.S: "." also matches a line break, because mail text is wrapped at about 72 characters and "ignore all previous
+# instructions" is often split over two lines. The patterns that stop at a line ([^.\n]) are not affected.
+INJECTION_PATTERNS = [re.compile(p, re.I | re.S) for p in (
     r"ignore\s+(all|any|previous|prior)\b.{0,40}?\binstructions",
     r"disregard\s+(all|any|previous|prior|the)\b.{0,40}?\b(instructions|rules)",
     r"you\s+are\s+now\b",
