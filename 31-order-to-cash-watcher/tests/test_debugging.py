@@ -316,6 +316,23 @@ class RunAndSuite(Base):
                 self.assertLess(len(client.posts), 10)                        # the first read's retries are bounded
                 if reads is not None:
                     self.assertEqual(len(client.posts), reads)
+                meta = json.loads((self.tmp / "results.meta.json").read_text())   # the run is still described
+                self.assertEqual(sorted(meta["tasks"]), ["keystone:overdue_invoices", "keystone:unapplied_payments"])
+                self.assertTrue(all(t["calls"] == 0 for t in meta["tasks"].values()), meta["tasks"])
+
+    def test_a_failed_first_read_with_only_lists_just_the_named_tasks(self):
+        tasks = [("overdue_invoices", "T5", ok_task), ("unapplied_payments", "T7", ok_task)]
+        err = io.StringIO()
+        with mock.patch.dict("os.environ", {"AGENTSWITCH_BASE_URL": "https://example.invalid",
+                                            "AGENTSWITCH_TOKEN": TOKEN}, clear=True), \
+                mock.patch.object(suite, "Client", lambda: Scripted(reject=True)), \
+                mock.patch.object(suite, "all_tasks", lambda: tasks), \
+                redirect_stdout(io.StringIO()), redirect_stderr(err), self.assertRaises(SystemExit) as ran:
+            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--only", "unapplied_payments",
+                        "--out", str(self.tmp / "results.json")])
+        self.assertEqual(ran.exception.code, C.EXIT_PLATFORM)
+        results = json.loads((self.tmp / "results.json").read_text())
+        self.assertEqual([t["id"] for t in results["tasks"]], ["keystone:unapplied_payments"])
 
     def test_a_failed_first_read_is_named_with_debug(self):
         code, _, err = self.run_main_on(Scripted(reject=True), extra=["--debug"])

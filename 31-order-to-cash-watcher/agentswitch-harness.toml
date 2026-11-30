@@ -6,10 +6,11 @@
 # defaults to today in IST. --agent runs the agent (python -m o2c --prompt) for tasks 10 and 11; task 9 saves
 # one draft only because AGENTSWITCH_RUN_ID marks the harness copy.
 # Exit codes: the suite's 1 means a task failed, which results.json already says, so it becomes 0, but only when
-# this run wrote results.json (a crash also exits 1, and must not pass as a run). 2 (bad options) and 3 (the
+# this run wrote results.json (a crash also exits 1, and must not pass as a run); an exit 0 with no results.json
+# becomes 1, so a run that did nothing never passes. 2 (bad options) and 3 (the
 # platform can't be read; results.json still lists every task) reach the runner; 127: no Python 3.10 or later.
 install = "for c in python3 python; do if $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then $c --version; exit 0; fi; done; echo 'no Python 3.10 or later (python3 or python)' >&2; exit 127"
-run     = "PY=; for c in python3 python; do if $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then PY=$c; break; fi; done; if [ -z \"$PY\" ]; then echo 'no Python 3.10 or later (python3 or python)' >&2; exit 127; fi; rm -f results.json results.meta.json; $PY -m o2c.suite --agent --out results.json; rc=$?; if [ $rc -eq 1 ] && [ -s results.json ]; then rc=0; fi; exit $rc"
+run     = "PY=; for c in python3 python; do if $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then PY=$c; break; fi; done; if [ -z \"$PY\" ]; then echo 'no Python 3.10 or later (python3 or python)' >&2; exit 127; fi; rm -f results.json results.meta.json; $PY -m o2c.suite --agent --out results.json; rc=$?; if [ -s results.json ]; then if [ $rc -eq 1 ]; then rc=0; fi; elif [ $rc -eq 0 ]; then echo 'o2c.suite exited 0 but wrote no results.json' >&2; rc=1; fi; exit $rc"
 results = "results.json"
 instances = ["suryodaya", "keystone"]
 timeout_minutes = 25

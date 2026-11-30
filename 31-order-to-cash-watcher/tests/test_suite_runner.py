@@ -178,8 +178,9 @@ class HarnessFile(unittest.TestCase):
     def test_run_line_exit_codes(self):
         # 1 (a task failed) becomes 0 when this run wrote results.json; 2 (usage) and 3 (platform) reach the
         # runner unchanged; 1 without results.json is a crash, and stays 1.
+        # A run that exits 0 but wrote nothing (a do-nothing stand-in) is 1, never a pass.
         for suite_exit, writes, expected in ((0, True, 0), (1, True, 0), (2, False, 2), (3, True, 3),
-                                             (1, False, 1)):
+                                             (1, False, 1), (0, False, 1)):
             with self.subTest(suite_exit=suite_exit, writes_results=writes):
                 self.python("python3", suite_exit=suite_exit, writes_results=writes)
                 code, calls, _, work = self.sh_line("run")
