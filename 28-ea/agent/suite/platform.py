@@ -1,8 +1,8 @@
 """Platform access for the suite.
 
 Reads go through the agent's own client (`ea_agent.mcp.McpClient`), which can call only read tools, plus
-`ThreadReader` for the two thread reads the agent never needs (`EmailThread.get`, `EmailThread.list`). The agent's
-allow-list is not changed.
+`SuiteReader` for reads the agent never needs: the two thread reads and the `.list` of each EXTRA_WATCHED type. The
+agent's allow-list is not changed.
 
 Test data is written by `SeedClient`, which can do two things and nothing else: create an email thread and create an
 email. It never updates, sends or deletes. Every write is checked here before anything goes over the network:
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from urllib.parse import urlsplit
 
 from ea_agent import config
@@ -28,7 +29,7 @@ from ea_agent.mcp import McpClient, NETWORK_ERRORS, list_capped, safe_id, urllib
 
 SEED_TAG = "[team28a seed]"
 MAX_SEED_WRITES = 80
-MAX_THREAD_READS = 200
+MAX_SUITE_READS = 1000  # per run: about 40 per task (31 of them the EXTRA_WATCHED lists); a cap against a runaway loop
 LIVE_URLS = frozenset(u.rstrip("/") for u in config.INSTANCES.values())
 LIVE_HOSTS = frozenset((urlsplit(u).hostname or "").lower() for u in LIVE_URLS)
 KEYSTONE_URL = config.INSTANCES["keystone"].rstrip("/")
@@ -43,6 +44,19 @@ MESSAGE_ARGS = frozenset({"company_id", "mailbox_id", "thread_id", "folder", "is
                           "received_at", "list_unsubscribe", "split_category"})
 SEED_TOOLS = {"EmailThread.create": THREAD_ARGS, "EmailMessage.create": MESSAGE_ARGS}
 THREAD_READS = frozenset({"EmailThread.get", "EmailThread.list"})
+# Every other mail, calendar, task, contact and booking type our login can write (verified live: each has a write
+# tool and a .list that filters on created_by, updated_by, created_at and updated_at). checks.writes_since lists them
+# so that an agent which books, invites, files a mail rule or adds a contact cannot pass a task unseen. The four
+# types in checks.WATCHED are not repeated here.
+EXTRA_WATCHED = (
+    "AgentTask", "AvailabilityRule", "Calendar", "CalendarShare", "CalendarSubscription", "CollectiveBooking",
+    "CollectiveMeetingType", "ContactGroup", "ContactGroupMember", "DriveFolder", "EmailAccount", "EmailAlias",
+    "EmailAttachment", "EmailCampaign", "EmailClassificationOverride", "EmailContact", "EmailContactGroup",
+    "EmailContactGroupMember", "EmailFilter", "EmailFolder", "EmailLabel", "EmailReminder", "EmailSignature",
+    "EmailSnippet", "EmailTemplate", "EventAttendee", "Mailbox", "MeetingBooking", "MeetingPoll", "MeetingPollVote",
+    "RoutingForm",
+)
+SUITE_READS = THREAD_READS | frozenset(f"{entity}.list" for entity in EXTRA_WATCHED)
 
 _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)")
 # Any scheme ("https://", "ftp://") or a scheme-less "//host" or "www.host".
@@ -120,9 +134,9 @@ class Account:
         self.mailboxes = owned
 
 
-class ThreadReader:
-    """Reads threads (EmailThread.get / EmailThread.list) and nothing else. The agent never needs these reads, so
-    they stay out of the agent's allow-list."""
+class SuiteReader:
+    """The reads in SUITE_READS and nothing else: threads, and the lists of the EXTRA_WATCHED types. The agent never
+    needs these reads, so they stay out of the agent's allow-list. Safe to call from several threads at once."""
 
     def __init__(self, base_url: str, token: str, parser, opener=None, timeout: float = 60):
         self.base_url = base_url.rstrip("/")
@@ -132,26 +146,30 @@ class ThreadReader:
         self.timeout = timeout
         self.calls = 0
         self._id = 0
+        self._lock = threading.Lock()
 
     def __repr__(self) -> str:  # never show the token
-        return f"ThreadReader({self.base_url!r}, calls={self.calls})"
+        return f"SuiteReader({self.base_url!r}, calls={self.calls})"
 
     def call(self, tool: str, arguments: dict | None = None) -> dict:
-        if tool not in THREAD_READS:
-            raise InfraError(f"{tool} is not a thread read")
-        if self.calls >= MAX_THREAD_READS:
-            raise InfraError(f"thread read limit of {MAX_THREAD_READS} per run reached")
-        self.calls += 1
-        self._id += 1
+        if tool not in SUITE_READS:
+            raise InfraError(f"{tool} is not a suite read")
+        with self._lock:
+            if self.calls >= MAX_SUITE_READS:
+                raise InfraError(f"suite read limit of {MAX_SUITE_READS} per run reached")
+            self.calls += 1
+            self._id += 1
+            rpc_id = self._id
         try:
-            return _rpc(self.base_url, self._token, self.opener, self.timeout, self._id, tool, dict(arguments or {}),
+            return _rpc(self.base_url, self._token, self.opener, self.timeout, rpc_id, tool, dict(arguments or {}),
                         self._parser)
         except InfraError:
             raise
         except Exception as exc:
             if getattr(exc, "kind", None) == "not_found":
                 raise
-            raise InfraError(f"{tool}: {getattr(exc, 'message', type(exc).__name__)}") from None
+            message = str(getattr(exc, "message", None) or type(exc).__name__)
+            raise InfraError(message if message.startswith(tool) else f"{tool}: {message}") from None
 
 
 class SeedClient:

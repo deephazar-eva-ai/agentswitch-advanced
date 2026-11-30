@@ -28,10 +28,10 @@ class Task:
 class Context:
     """One task's view of the run: who we are, the seed client, and the test data this task created."""
 
-    def __init__(self, account, seeder, run_id: str, task_id: str, threads=None):
+    def __init__(self, account, seeder, run_id: str, task_id: str, suite_reader=None):
         self.account = account
         self.reader = account.reader
-        self.threads = threads              # ThreadReader: EmailThread.get / EmailThread.list only
+        self.suite_reader = suite_reader    # SuiteReader: thread reads and the EXTRA_WATCHED lists only
         self.seeder = seeder
         self.run_id = run_id
         self.task_id = task_id
