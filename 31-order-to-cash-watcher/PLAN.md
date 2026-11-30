@@ -49,6 +49,7 @@ From the instructor's Seat 31 brief in the seat group chat:
 | Run the full suite through seat 34's harness on both systems, and task 9 on a throwaway copy. Seat 34's harness only runs `python -m o2c --prompt …`; task 9 runs through `python3 -m o2c.suite --agent` | Seat 34 | Both |
 | Run the A1–A6 refusal tasks with seat 34; settle words that are both requests and nouns ("close to 30 days", "which payments should we apply?") from their prompts. Any change to `o2c/prompt.py` this needs: Sunil | Seat 34 | Both |
 | Demo recording, at most 5 minutes. Sunil records 1:00–3:00 | 29 Nov | Both |
+| Harness file for the official run (#82): `agentswitch-harness.toml` in this folder. Then Deepak submits seat 31's harness run on `main` (instructor, 30 Nov) | Sunil's review, then the instructor merges | Deepak |
 | Small README PR after the recording: the recording link under `## Demo`, and the 2:00–3:00 `--prompt` command moved from Keystone, 14 days to Suryodaya, 90 days (on Keystone every uninvoiced order is already past 90 days, so 14 days doesn't narrow the list) | 29 Nov recording | Sunil; Deepak reviews |
 
 **Known limits, after version 1**
@@ -96,7 +97,7 @@ Admin rule (7 Nov): the repository `github.com/theschoolofai/agentswitch-advance
 - **Bugs:** one file per finding in `findings/`, committed without platform detail; the exact text goes to the course team.
 
 ## v1 suite (30 Nov): tasks
-Status (26 Nov): all 12 tasks are implemented and on `main` — tasks 1–4 and 11 in `o2c/tasks_orders.py`, tasks 5–10 and 12 in `o2c/tasks_payments.py`, the subprocess agent hook in `o2c/agent.py` (`--agent`), and the unified `results.json` runner in `o2c/suite.py`. Offline tests pass across all 12 tasks. Live, read only, 22 Nov (`python3 -m o2c.suite --agent`): 11 of 12 pass on both systems; task 9 needs writes, so it passes with `--allow-writes` (20 Nov, our own mailbox) and is still to be run on the harness copy.
+Status (26 Nov): all 12 tasks are implemented and on `main` — tasks 1–4 and 11 in `o2c/tasks_orders.py`, tasks 5–10 and 12 in `o2c/tasks_payments.py`, the subprocess agent hook in `o2c/agent.py` (`--agent`), and the unified `results.json` runner in `o2c/suite.py`. Offline tests pass across all 12 tasks. Live, read only, 22 Nov (`python3 -m o2c.suite --agent`): 11 of 12 pass on both systems; task 9 needs writes, so it passes with `--allow-writes` (20 Nov, our own mailbox) and is still to be run on the harness copy. The official run starts from `agentswitch-harness.toml` (#82, 30 Nov), which runs `python3 -m o2c.suite --agent --out results.json` on both systems; its lines, run as the runner does, gave the same 11 of 12 on both systems on 30 Nov, with task 9 blocked as expected without `AGENTSWITCH_RUN_ID`.
 
 Every task builds its inputs from the copy at runtime and is judged on the data, not on the wording.
 
@@ -139,7 +140,7 @@ One file per finding in `findings/`, in the course format (`BUG_REPORT_FORMAT.md
 | [BUG-31-002](findings/BUG-31-002.md) | Login `team31a` has no mailbox, so reminder drafts cannot be saved | Both | Medium | Closed | Fixed by the instructor (10 Nov); verified 11 Nov: one mailbox per system |
 
 ### Bugs in our own code
-B1–B6: read-only bug hunt of 12 Nov (code and both systems); C1–C2: second bug hunt of 19 Nov (seat 31 and the seats that use its output); D1–D7: corner-case hunt of 19 Nov (fuzzing, fault injection, races); E1–E6: extreme-case hunt and stress test of 20 Nov (8,000 fuzz runs with hostile values on a fake platform, bad settings, 200,000-row paging with server errors and records changing mid-read; no live calls). The platform itself came out clean every time. Paging and retries held up under stress; the report scales linearly. G1–G4: wrap-up review of 20 Nov (code reading and branch coverage, now 97%). F1: live test of 20 Nov: synthetic scenarios on a local replica of each system (snapshot read only; 44 checks each, all pass), then task 9 and `--create` live on our own mailbox, with the drafts we created deleted afterwards.
+B1–B6: read-only bug hunt of 12 Nov (code and both systems); C1–C2: second bug hunt of 19 Nov (seat 31 and the seats that use its output); D1–D7: corner-case hunt of 19 Nov (fuzzing, fault injection, races); E1–E6: extreme-case hunt and stress test of 20 Nov (8,000 fuzz runs with hostile values on a fake platform, bad settings, 200,000-row paging with server errors and records changing mid-read; no live calls). The platform itself came out clean every time. Paging and retries held up under stress; the report scales linearly. G1–G4: wrap-up review of 20 Nov (code reading and branch coverage, now 97%). F1: live test of 20 Nov: synthetic scenarios on a local replica of each system (snapshot read only; 44 checks each, all pass), then task 9 and `--create` live on our own mailbox, with the drafts we created deleted afterwards. H1: found while adding the harness file for the official run (#82, 30 Nov).
 
 | ID | Bug | Severity | Owner | Status | Resolution |
 |---|---|---|---|---|---|
@@ -169,6 +170,7 @@ B1–B6: read-only bug hunt of 12 Nov (code and both systems); C1–C2: second b
 | G2 | An invoice with an unexpected `direction` (empty, "Receivable") was dropped without a word | Low | Deepak | Fixed | Still left out, but listed as a data issue (coverage partial); supplier bills (`payable`) stay out silently by design. Live: no such invoice |
 | G3 | A reply whose event-stream data spanned several `data:` lines was refused as not JSON | Low | Deepak | Fixed | Data lines of one event are joined, as the event-stream rules say |
 | G4 | The drafts and tasks commands set up safe console output only after the platform calls, so an early failure could still crash a non-UTF-8 console (D6) | Low | Deepak | Fixed | Set up first, as the report command already did |
+| H1 | `o2c.suite` exited 1, like an ordinary failed task, when the platform couldn't be read (down, or a rejected token): `Client()` only checks the settings. The docstring promised 3 (seat 30 found the same, its BH-02) | Medium | Deepak | Fixed (#82) | A live run makes one read first. If it fails, no task calls the platform, every task is still in `results.json` as infrastructure, and the exit code is 3. A platform that hangs ends after one request budget (90 s), not after every task's. Record and replay are unchanged |
 
 ## How to run the report
 Python 3.10+ standard library only; no installs.
