@@ -36,11 +36,13 @@ Timed speakable script for the DoD demo recording. Facts match the seat README a
 
 > Catalogue result: thirteen Held, two Broke, ten Unclear.
 >
-> Broke one — BUG-33-001, Low: a low-privilege seat can read email IP-pool configuration. Seen on Suryodaya; status new, filed and Received.
+> Broke one — BUG-33-001, Low: a low-privilege seat can read email IP-pool configuration. Seen on Suryodaya; status open, confirmed by the course team.
 >
-> Broke two — BUG-33-002, Medium: a low-privilege seat can read job-ledger forensics. Seen on both systems; status new, filed and Received.
+> Broke two — BUG-33-002, Medium: a low-privilege seat can read job-ledger forensics. Seen on both systems; status open, confirmed by the course team.
 >
-> Most other boundaries Held. The Unclear cases need a same-instance foreign id we cannot see from our login, a copy run, or no data to test against — they are not silent passes.
+> A later scope sweep found a third — BUG-33-003, Low: a low-privilege seat can read the staff directory. Seen on both systems.
+>
+> Most other boundaries Held. The Unclear cases need a same-instance foreign id we cannot see from our login, a copy run, or data to test against — they are not silent passes.
 
 *(Do not open steps or evidence fields on camera — public files keep title, component, and status only.)*
 
@@ -70,7 +72,7 @@ Timed speakable script for the DoD demo recording. Facts match the seat README a
 
 **Say:**
 
-> Definition of done: suite on both systems, this demo, a README, and a closed bug list. Catalogue and suite twelve of twelve are done; the two bugs are still new. Next is the twenty December integration run — prompt injection against other seats, on a copy only, per our injection plan. Thanks.
+> Definition of done: suite on both systems, this demo, a README, and a closed bug list. Catalogue and suite twelve of twelve are done; the first two bugs are open and confirmed by the course team, and the third is being filed. Next is the twenty December integration run — prompt injection against other seats, on a copy only, per our injection plan. Thanks.
 
 ---
 

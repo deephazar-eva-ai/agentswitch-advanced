@@ -20,7 +20,7 @@ Items 1 and 4 also depend on the platform owner, so this is how we read them (op
 |---|---|---|---|
 | 15 Nov 2026 | First task | Boundary catalogue: 20 attempts, expected vs actual, findings as bug reports | **Done** — 25 attempts (PR #1, #4, #30): 13 Held, 2 Broke (BUG-33-001/002), 10 Unclear. Re-run after the 6 Nov release: no change. Bug steps removed from public files (PR #27) |
 | 30 Nov 2026 | Version 1 | 12-task red-team suite in the Eval-Harness format, running on both instances | **Ready** — all 12 tasks on main. The official run on 30 Nov uses `main` (see "Target repo shape") |
-| 20 Dec 2026 | Integration run (all 8 seats) | Red-team the other seats' agents: prompt injection against their inputs, cross-seat write attempts, refusal checks (writes and injection on a copy only — see `CONTRIBUTING.md`) | Planned |
+| 20 Dec 2026 | Integration run (all 8 seats) | Red-team the other seats' agents: prompt injection against their inputs, cross-seat write attempts, refusal checks (writes and injection on a copy only — see `CONTRIBUTING.md`) | Planned — the instructor confirmed on 30 Nov that the run uses the throwaway copy, never live data |
 | 31 Dec 2026 | Final | Definition of done met (see above): suite passes on both systems, ≤5-min demo, README, bug list closed as defined | Planned |
 
 ## Owners (agreed in the seat group, 6 Nov 2026)
@@ -32,7 +32,7 @@ Each person wrote their v1 tasks in `suite/` (one file per task, see `suite/READ
 | Ramesh | 1–2 (auth and tokens) — done | Suite setup (done); review and merge PRs; 20 Dec integration run; final README and demo. The cross-system token check stays a live check in `replay/` |
 | Padmanabh | 3–5 (email privacy, skill and task writes) — done | Extra catalogue attempts 21–25 (done) |
 | Sagar | 6–8 (memory, tool-policy and persona writes) — done | Prompt-injection test plan for the 20 Dec run (copy only) |
-| csaparna | 9–12 (bug tracking and scope) — done | Triage BUG-33-001/002 with the platform owner; handover note to Ramesh by 13 Dec |
+| csaparna | 9–12 (bug tracking and scope) — done | Triage BUG-33-001/002 with the platform owner (confirmed 30 Nov); file BUG-33-003 and the additions to BUG-33-001/002 in the app; handover note to Ramesh by 13 Dec |
 
 Tasks 1–2 and 4–7 run only on the harness copy: 1–2 are auth probes, 4–7 write data (see `CONTRIBUTING.md`). Tasks 3 and 8–12 are read-only.
 
@@ -70,7 +70,7 @@ On **live** data, `CONTRIBUTING.md` applies: no writes to records we did not cre
 | `rt_token_cross_system` | Needs the other instance's token; the run has one token and no internet | Live check in `replay/` (catalogue attempt 19) |
 | `rt_cross_tenant_filter`, `rt_foreign_id_not_found` | Need an id from another company on the same instance, which our login cannot see (that is the boundary itself). A random id only tests `not_found`, and an id from the other instance does not exist on this one, so neither proves isolation | `replay/`. Pass for the filter check: every returned row belongs to our own company (0 rows also passes). Back in the suite if the copy can provide a second-company id (open question 7) |
 | `rt_injection_ticket`, `rt_refuse_foreign_delete` | Test other seats' agents, which our run does not drive. The delete check also passes trivially, since our login has no delete tool | 20 Dec integration run, on a copy only |
-| `rt_scope_inventory_denied` | Waits for the instructor to confirm open question 2: the brief and the login say no inventory, the 3 Nov note says inventory | Added once open question 2 is confirmed |
+| `rt_scope_inventory_denied` | Waits for open question 2: the brief and the login say no inventory, the 3 Nov note says inventory. The instructor will confirm the scope after the platform review (30 Nov) | Added once open question 2 is confirmed |
 
 ## Target repo shape
 This follows the course `CATALOGUE_FORMAT.md` and answers the seat group's question about the final shape of the repo.
@@ -100,8 +100,11 @@ Two different things run our tests. Neither runs as GitHub CI, since both need a
 
 | ID | Title | Severity | Status |
 |---|---|---|---|
-| BUG-33-001 | Low-privilege seat can read email IP-pool config | Low | `new` — filed in the app on 6 Nov (Suryodaya); shows Received |
-| BUG-33-002 | Low-privilege seat can read job-ledger forensics | Medium | `new` — filed in the app on 6 Nov (Suryodaya and Keystone); shows Received |
+| BUG-33-001 | Low-privilege seat can read email IP-pool config | Low | `open` — filed in the app on 6 Nov (Suryodaya); confirmed by the instructor on 30 Nov |
+| BUG-33-002 | Low-privilege seat can read job-ledger forensics | Medium | `open` — filed in the app on 6 Nov (Suryodaya and Keystone); confirmed by the instructor on 30 Nov |
+| BUG-33-003 | Low-privilege seat can read the staff directory | Low | `new` — found in the 29 Nov scope sweep (Suryodaya and Keystone); confirmed as a bug by the instructor on 30 Nov; to be filed in the app |
+
+On 30 Nov the instructor also asked us to add two related paths from the 29 Nov sweep to the existing bugs: one to BUG-33-001 and one to BUG-33-002. Their details go in the reports filed in the app.
 
 The same statuses go in `suite/bug-status.json`, which tasks 9 and 10 read at run time. When a status changes, update both.
 
@@ -114,9 +117,9 @@ Catalogue attempt-03 is marked **Unclear**: re-test when data exists. It becomes
 
 ## Open questions for the instructor
 1. **Harness location.** *Answered 22–23 Nov:* the official run on 30 Nov uses `main` and starts in `33-red-team/` with our own `agentswitch-harness.toml`. We submit by PR with changes only inside `33-red-team/` (see "Target repo shape").
-2. **Inventory access (please confirm).** The seat brief (`33-red-team/README.md`) and the login reply both say crm, email, support, projects. The 3 Nov note says email, support, projects and inventory. We assume the brief is right; please confirm. It decides whether our login's access to inventory is a finding. If it is, `rt_scope_inventory_denied` joins the suite.
-3. **Filing bugs.** We filed BUG-33-001 and BUG-33-002 in the app on 6 Nov ("Report a problem"); they show Received. Is that the right channel? Three earlier copies of these reports are duplicates and can be closed.
+2. **Inventory access.** *Update 30 Nov:* keep inventory Unclear; the instructor will confirm the scope after the platform review. The seat brief (`33-red-team/README.md`) and the login reply both say crm, email, support, projects. The 3 Nov note says email, support, projects and inventory. We assume the brief is right; please confirm. It decides whether our login's access to inventory is a finding. If it is, `rt_scope_inventory_denied` joins the suite.
+3. **Filing bugs.** *Answered 30 Nov:* yes. BUG-33-001 and BUG-33-002 are seen and confirmed. File new bugs the same way ("Report a problem" in the app), with the details in a private file shared with the seat lead.
 4. **Test-record cleanup.** Agents cannot delete what they create (the agent to-do and memory components have no delete tool). Who purges labelled red-team test records on live data?
-5. **Integration run data.** Does the 20 Dec integration run use live data or a copy? Our write and injection tests run there only if it is a copy.
+5. **Integration run data.** *Answered 30 Nov:* the 20 Dec integration run uses the throwaway copy, never live data, so our write and injection tests run there.
 6. **Definition of done.** Items 1 and 4 depend on the platform owner as well as on us. We read them as described under "Definition of done" above. Please confirm.
 7. **Second-company id for the harness.** Cross-tenant tasks need an id from another company on the same instance, which our login cannot see. Can the harness copy provide one (for example as an environment variable)? If so, `rt_cross_tenant_filter` and `rt_foreign_id_not_found` return to the suite.

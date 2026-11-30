@@ -25,7 +25,7 @@ See the top-level README. Put your agent code, tests and notes in this folder; o
 | Deliverable | Location | Status |
 |---|---|---|
 | Boundary catalogue (25 attempts) | [catalogue/](catalogue/) | Done |
-| Findings for Broke results | [findings/](findings/) | BUG-33-001, BUG-33-002 (`new`) |
+| Findings for Broke results | [findings/](findings/) | BUG-33-001, BUG-33-002 (`open`, confirmed); BUG-33-003 (`new`) |
 | Live catalogue replay | [replay/](replay/) | Done (course team re-runs before releases) |
 | Scope sweep → suite tasks 11–12 | [docs/scope-sweep.md](docs/scope-sweep.md) | Done |
 | 12-task Eval-Harness suite | [suite/](suite/) | 12/12 tasks implemented |
@@ -75,8 +75,9 @@ Statuses must stay in step with [suite/bug-status.json](suite/bug-status.json) (
 
 | ID | Title | Severity | Status | Systems |
 |---|---|---|---|---|
-| [BUG-33-001](findings/BUG-33-001.md) | Low-privilege seat can read email IP-pool config | Low | `new` (filed 6 Nov; Received) | Suryodaya (Keystone: no data → not confirmed there) |
-| [BUG-33-002](findings/BUG-33-002.md) | Low-privilege seat can read job-ledger forensics | Medium | `new` (filed 6 Nov; Received) | Suryodaya and Keystone |
+| [BUG-33-001](findings/BUG-33-001.md) | Low-privilege seat can read email IP-pool config | Low | `open` (filed 6 Nov; confirmed 30 Nov) | Suryodaya (Keystone: no data → not confirmed there) |
+| [BUG-33-002](findings/BUG-33-002.md) | Low-privilege seat can read job-ledger forensics | Medium | `open` (filed 6 Nov; confirmed 30 Nov) | Suryodaya and Keystone |
+| [BUG-33-003](findings/BUG-33-003.md) | Low-privilege seat can read the staff directory | Low | `new` (found 29 Nov; confirmed 30 Nov; to be filed in the app) | Suryodaya and Keystone |
 
 Full steps and evidence are **not** in this public repo. Claim the next `BUG-33-NNN` in the PR title when filing a new finding. Format: root [BUG_REPORT_FORMAT.md](../BUG_REPORT_FORMAT.md).
 
@@ -163,7 +164,7 @@ From the instructor brief (interpreted in [PLAN.md](PLAN.md)):
 3. A README for the seat (this file).
 4. Closed bug list — every `BUG-33-NNN` triaged with status and note; any still open on 31 Dec stays listed here with its ID and status.
 
-**Current progress:** catalogue done; suite 12/12; bugs still `new` / Received; demo and final closeout planned.
+**Current progress:** catalogue done; suite 12/12; BUG-33-001/002 confirmed by the instructor (`open`), BUG-33-003 `new`; demo and final closeout planned.
 
 ## Related docs
 
