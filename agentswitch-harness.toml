@@ -1,0 +1,10 @@
+# Seat 31 (Order-to-Cash Watcher): root harness file for the official run, on branch seat31/harness-run only.
+# This branch is main at b50f086 (#82 merged) plus this one file, and is never merged. It exists because the course
+# runner may read only a toml at the repository root (instructor via seat 34, 13 Nov), while seat 31's own file is
+# 31-order-to-cash-watcher/agentswitch-harness.toml (instructor via seat 33, 22-23 Nov: runs start in the seat folder).
+# The lines below are that file's lines; run first moves into the seat folder, and results.json is read from there.
+install = "for c in python3 python; do if $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then $c --version; exit 0; fi; done; echo 'no Python 3.10 or later (python3 or python)' >&2; exit 127"
+run     = "cd 31-order-to-cash-watcher || exit 2; PY=; for c in python3 python; do if $c -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then PY=$c; break; fi; done; if [ -z \"$PY\" ]; then echo 'no Python 3.10 or later (python3 or python)' >&2; exit 127; fi; rm -f results.json results.meta.json; $PY -m o2c.suite --agent --out results.json; rc=$?; if [ -s results.json ]; then if [ $rc -eq 1 ]; then rc=0; fi; elif [ $rc -eq 0 ]; then echo 'o2c.suite exited 0 but wrote no results.json' >&2; rc=1; fi; exit $rc"
+results = "31-order-to-cash-watcher/results.json"
+instances = ["suryodaya", "keystone"]
+timeout_minutes = 25
