@@ -282,7 +282,7 @@ class RunAndSuite(Base):
         self.assertEqual(suite.meta_path("runs/results.json"), Path("runs/results.meta.json"))
         self.assertEqual(suite.meta_path("out"), Path("out.meta.json"))
 
-    def run_main_on(self, client, tasks=None):
+    def run_main_on(self, client, tasks=None, extra=()):
         """suite.main() on a live-style client: (exit code, results.json, stderr)."""
         err = io.StringIO()
         tasks = tasks or [("overdue_invoices", "T5", ok_task), ("unapplied_payments", "T7", ok_task)]
@@ -290,15 +290,17 @@ class RunAndSuite(Base):
                                             "AGENTSWITCH_TOKEN": TOKEN}, clear=True), \
                 mock.patch.object(suite, "Client", lambda: client), mock.patch.object(suite, "all_tasks", lambda: tasks), \
                 redirect_stdout(io.StringIO()), redirect_stderr(err), self.assertRaises(SystemExit) as ran:
-            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--out", str(self.tmp / "results.json")])
+            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--out", str(self.tmp / "results.json"),
+                        *extra])
         return ran.exception.code, json.loads((self.tmp / "results.json").read_text()), err.getvalue()
 
     def test_a_platform_that_cannot_be_read_exits_3_and_still_lists_every_task(self):
         # Seat 31 harness PR: Client() only checks the settings, so a platform that is down, or a rejected
         # token, used to end in exit 1 like an ordinary failed task. Now it is exit 3, with every task still
-        # in results.json as an infrastructure failure, and the reason as the last line on stderr.
-        for why, client in (("platform down (503 every time)", Scripted(fails=10_000)),
-                            ("token rejected (401)", Scripted(reject=True))):
+        # in results.json as an infrastructure failure, and the reason as the last line on stderr. The tasks
+        # make no platform call after that, so a platform that hangs can't use up the harness timeout.
+        for why, client, reads in (("platform down (503 every time)", Scripted(fails=10_000), None),
+                                   ("token rejected (401), never retried", Scripted(reject=True), 1)):
             with self.subTest(why=why):
                 code, results, err = self.run_main_on(client)
                 self.assertEqual(code, C.EXIT_PLATFORM)
@@ -306,13 +308,35 @@ class RunAndSuite(Base):
                                  ["keystone:overdue_invoices", "keystone:unapplied_payments"])
                 for t in results["tasks"]:
                     self.assertFalse(t["passed"])
-                    self.assertIn("infrastructure", t["evidence"])
+                    self.assertEqual(t["score"], 0.0)
+                    self.assertTrue(t["evidence"].startswith("outcome=infrastructure; "), t["evidence"])
                 self.assertTrue(err.strip().splitlines()[-1].startswith("o2c.suite: could not complete:"), err)
                 self.assertNotIn(TOKEN, err)
-        # A rejected token is never retried (playbook 12): one probe and one call per task, no more.
-        rejected = Scripted(reject=True)
-        self.run_main_on(rejected)
-        self.assertEqual(rejected.posts, ["tools/list", "tools/call", "tools/call"])
+                self.assertEqual(set(client.posts), {"tools/list"})           # no task reached the platform
+                self.assertLess(len(client.posts), 10)                        # the first read's retries are bounded
+                if reads is not None:
+                    self.assertEqual(len(client.posts), reads)
+
+    def test_a_failed_first_read_is_named_with_debug(self):
+        code, _, err = self.run_main_on(Scripted(reject=True), extra=["--debug"])
+        self.assertEqual(code, C.EXIT_PLATFORM)
+        self.assertIn("the first platform read", err)
+        self.assertNotIn(TOKEN, err)
+
+    def test_a_recorded_run_makes_no_extra_first_read(self):
+        # Record and replay make exactly the reads the tasks make, so recordings made before this change
+        # still replay: no tools/list probe is added in front of them.
+        folder = self.tmp / "rec-probe"
+        client = Recording(folder)
+        client.posts = []
+        with mock.patch.dict("os.environ", {"AGENTSWITCH_BASE_URL": "https://example.invalid",
+                                            "AGENTSWITCH_TOKEN": TOKEN}, clear=True), \
+                mock.patch.object(suite, "RecordingClient", lambda *a, **k: client), \
+                mock.patch.object(suite, "all_tasks", lambda: [("overdue_invoices", "T5", ok_task)]), \
+                redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as ran:
+            suite.main(["--instance", "keystone", "--date", "2026-11-30", "--record", str(folder)])
+        self.assertEqual(ran.exception.code, 0)
+        self.assertEqual(client.posts, ["tools/call"])
 
     def test_the_first_read_does_not_change_an_ordinary_run(self):
         # A platform that answers: exit 0 when every task passes, 1 when one fails, as before.

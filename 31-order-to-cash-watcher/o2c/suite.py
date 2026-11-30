@@ -36,7 +36,9 @@ source (live, record or replay), platform totals, and per task its seconds, call
 results.json keeps exactly the TASK_FORMAT.md shape.
 
 Exit 0 when every task passed, 1 when any failed (so `git bisect run` can use a replay), 2 for bad
-options, 3 when the platform (or the recording) can't be read.
+options, 3 when the platform (or the recording) can't be read. A live run makes one read before the tasks;
+if it fails, every task is listed in results.json as an infrastructure failure without calling the platform
+again, and the exit code is 3.
 """
 import argparse
 import json
@@ -66,6 +68,13 @@ def all_tasks():
     found = list(tasks_orders.TASKS) + list(tasks_payments.TASKS)
     rank = {task_id: n for n, task_id in enumerate(NUMBERED)}
     return sorted(found, key=lambda t: rank.get(t[0], len(NUMBERED)))
+
+
+def _not_run(error):
+    """A task body that reports the first read's error without calling the platform (see main())."""
+    def task(ctx):
+        raise error
+    return task
 
 
 def run_suite(ctx, tasks=None, timings=None, quiet=()):
@@ -262,8 +271,11 @@ def main(argv=None):
         platform_failure("o2c.suite", e)
     # Client() only checks the settings. One live read first, so a platform that is down or a rejected token
     # ends in exit 3, as the docstring says, not exit 1 like an ordinary failed task (seat 31 harness PR; seat
-    # 30 found the same in its bug hunt BH-02). The tasks still run, so results.json lists every task, each an
+    # 30 found the same in its bug hunt BH-02). results.json still lists every task, each an
     # infrastructure failure. A recorded or replayed run makes exactly the reads it recorded, so it is left as is.
+    # The tasks are not sent to the platform after that: each request may wait up to RETRY_BUDGET (90 s) and
+    # tasks 10 and 11 start the agent too, so a platform that hangs could use up the harness timeout and leave
+    # no results.json at all. Each task is reported with the first read's error instead.
     platform_error = None
     if not (args.record or args.replay):
         try:
@@ -296,6 +308,9 @@ def main(argv=None):
         out = run_suite(ctx, plan["tasks"], timings=timings, quiet=plan["quiet"])
     else:
         selected = None if args.only is None else [t for t in all_tasks() if t[0] in args.only]
+        if platform_error is not None:
+            selected = [(task_id, title, _not_run(platform_error))
+                        for task_id, title, *_ in (all_tasks() if selected is None else selected)]
         out = run_suite(ctx, selected, timings=timings)
     finished = datetime.now(started.tzinfo)
     if args.out:

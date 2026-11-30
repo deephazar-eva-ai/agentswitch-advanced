@@ -120,48 +120,107 @@ class SuiteCli(unittest.TestCase):
 
 
 class HarnessFile(unittest.TestCase):
-    """agentswitch-harness.toml, the file the course runner starts from (34-eval-harness/TASK_FORMAT.md)."""
+    """agentswitch-harness.toml, the file the course runner starts from (34-eval-harness/TASK_FORMAT.md).
+
+    The install and run lines run in a real POSIX sh, with stand-in python3 and python commands on a PATH that
+    holds no real Python, so each case is exact: the interpreter's version, the suite's exit code, and whether
+    the suite wrote results.json.
+    """
 
     SEAT = Path(__file__).resolve().parent.parent
 
-    def harness(self):
-        import tomllib
+    def setUp(self):
+        import shutil
+        self.sh, rm = shutil.which("sh"), shutil.which("rm")
+        if self.sh is None or rm is None:
+            self.skipTest("no POSIX sh")
+        try:
+            import tomllib
+        except ModuleNotFoundError:    # Python 3.10: the suite runs, but tomllib arrived in 3.11
+            self.skipTest("tomllib needs Python 3.11")
         with open(self.SEAT / "agentswitch-harness.toml", "rb") as f:
-            return tomllib.load(f)
+            self.h = tomllib.load(f)
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        (self.bin / "rm").symlink_to(rm)
+
+    def python(self, name, new_enough=True, suite_exit=0, writes_results=True):
+        """A stand-in interpreter: answers the version check, and `-m o2c.suite` exits `suite_exit`, after
+        writing results.json when `writes_results`. Every `-m` call is logged in calls.log."""
+        script = self.bin / name
+        script.write_text(
+            f"#!{self.sh}\n"
+            f"if [ \"$1\" = -c ]; then exit {0 if new_enough else 1}; fi\n"
+            f"if [ \"$1\" = --version ]; then echo '{name} 3.x'; exit 0; fi\n"
+            f"echo \"{name} $*\" >> calls.log\n"
+            + ("echo '{\"tasks\": [], \"summary\": \"s\"}' > results.json\n" if writes_results else "")
+            + f"exit {suite_exit}\n")
+        script.chmod(0o700)
+
+    def sh_line(self, key):
+        import subprocess
+        work = self.tmp / "work"
+        work.mkdir(exist_ok=True)
+        done = subprocess.run([self.sh, "-c", self.h[key]], cwd=work, env={"PATH": str(self.bin)},
+                              capture_output=True, text=True)
+        log = work / "calls.log"
+        return done.returncode, (log.read_text() if log.exists() else ""), done.stderr, work
 
     def test_keys_match_the_task_format(self):
-        h = self.harness()
-        self.assertEqual(set(h), {"install", "run", "results", "instances", "timeout_minutes"})
-        self.assertEqual(h["results"], "results.json")
-        self.assertEqual(h["instances"], ["suryodaya", "keystone"])
-        self.assertLessEqual(h["timeout_minutes"], 30)
-        self.assertIn("-m o2c.suite --agent --out results.json", h["run"])
+        self.assertEqual(set(self.h), {"install", "run", "results", "instances", "timeout_minutes"})
+        self.assertEqual(self.h["results"], "results.json")
+        self.assertEqual(self.h["instances"], ["suryodaya", "keystone"])
+        self.assertLessEqual(self.h["timeout_minutes"], 30)
+        self.assertIn("-m o2c.suite --agent --out results.json", self.h["run"])
 
-    def test_run_line_keeps_usage_and_platform_errors_and_reports_failed_tasks_as_0(self):
-        # Exit 1 means a task failed, which results.json already says; 2 (usage) and 3 (platform) must reach
-        # the runner unchanged. A stand-in python3 on PATH exits with each code in turn.
+    def test_run_line_exit_codes(self):
+        # 1 (a task failed) becomes 0 when this run wrote results.json; 2 (usage) and 3 (platform) reach the
+        # runner unchanged; 1 without results.json is a crash, and stays 1.
+        for suite_exit, writes, expected in ((0, True, 0), (1, True, 0), (2, False, 2), (3, True, 3),
+                                             (1, False, 1)):
+            with self.subTest(suite_exit=suite_exit, writes_results=writes):
+                self.python("python3", suite_exit=suite_exit, writes_results=writes)
+                code, calls, _, work = self.sh_line("run")
+                self.assertEqual(code, expected)
+                self.assertEqual(calls, "python3 -m o2c.suite --agent --out results.json\n")
+                (work / "calls.log").unlink()
+
+    def test_a_stale_results_file_never_passes_a_crashed_run(self):
+        # results.json from an earlier run is removed first, so a crash (exit 1, nothing written) stays 1.
+        self.python("python3", suite_exit=1, writes_results=False)
+        work = self.tmp / "work"
+        work.mkdir()
+        (work / "results.json").write_text('{"tasks": [], "summary": "old"}')
+        (work / "results.meta.json").write_text("{}")
+        code, _, _, work = self.sh_line("run")
+        self.assertEqual(code, 1)
+        self.assertFalse((work / "results.json").exists())
+        self.assertFalse((work / "results.meta.json").exists())
+
+    def test_install_and_run_pick_the_same_new_enough_python(self):
+        # python3 too old, python new enough: both lines use python. Neither: install and run exit 127.
+        self.python("python3", new_enough=False)
+        self.python("python")
+        code, _, _, _ = self.sh_line("install")
+        self.assertEqual(code, 0)
+        code, calls, _, _ = self.sh_line("run")
+        self.assertEqual((code, calls), (0, "python -m o2c.suite --agent --out results.json\n"))
+        self.python("python", new_enough=False)
+        for key in ("install", "run"):
+            with self.subTest(line=key):
+                code, _, err, _ = self.sh_line(key)
+                self.assertEqual(code, 127)
+                self.assertIn("no Python 3.10 or later", err)
+
+    def test_install_line_passes_here(self):
         import shutil
         import subprocess
-        sh = shutil.which("sh")
-        if sh is None:
-            self.skipTest("no POSIX sh")
-        run = self.harness()["run"]
-        for given, expected in ((0, 0), (1, 0), (2, 2), (3, 3)):
-            with self.subTest(suite_exit=given), tempfile.TemporaryDirectory() as tmp:
-                fake = Path(tmp) / "python3"
-                fake.write_text(f"#!{sh}\nexit {given}\n")
-                fake.chmod(0o700)
-                done = subprocess.run([sh, "-c", run], cwd=tmp, env={"PATH": f"{tmp}:/usr/bin:/bin"})
-                self.assertEqual(done.returncode, expected)
-
-    def test_install_line_needs_python_3_10(self):
-        import shutil
-        import subprocess
-        sh = shutil.which("sh")
-        if sh is None:
-            self.skipTest("no POSIX sh")
-        done = subprocess.run([sh, "-c", self.harness()["install"]], cwd=self.SEAT, capture_output=True)
+        done = subprocess.run([self.sh, "-c", self.h["install"]], cwd=self.SEAT, capture_output=True,
+                              env={"PATH": os.environ.get("PATH", shutil.os.defpath)})
         self.assertEqual(done.returncode, 0, done.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
