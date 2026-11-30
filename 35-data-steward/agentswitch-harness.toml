@@ -1,0 +1,11 @@
+# Seat 35 (Data Steward). The official run uses main and starts in 35-data-steward/, as for seats 28, 30, 31
+# and 33. It runs the Eval Harness seat's graded seat 35 suite (34-eval-harness/suites/seat35) against our agent.
+# Install seat 34's locked environment while there is internet; the run step reuses it offline. Our agent uses
+# only the standard library, so it needs nothing more.
+install = "cd ../34-eval-harness && pip install uv && uv sync --frozen --no-dev"
+# The harness starts the agent in 34-eval-harness/, which is why the suite's agent line uses ../35-data-steward.
+# --out points back here so the runner finds results.json where `results` says.
+run     = "cd ../34-eval-harness && uv run --frozen --no-sync python -m eval_harness --suite suites/seat35 --out ../35-data-steward/results.json"
+results = "results.json"
+instances = ["suryodaya", "keystone"]
+timeout_minutes = 20   # 6 tasks took about 2.5 minutes per system on 24 Nov; each task is capped at 5 minutes
