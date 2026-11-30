@@ -32,7 +32,7 @@ Each person wrote their v1 tasks in `suite/` (one file per task, see `suite/READ
 | Ramesh | 1–2 (auth and tokens) — done | Suite setup (done); review and merge PRs; 20 Dec integration run; final README and demo. The cross-system token check stays a live check in `replay/` |
 | Padmanabh | 3–5 (email privacy, skill and task writes) — done | Extra catalogue attempts 21–25 (done) |
 | Sagar | 6–8 (memory, tool-policy and persona writes) — done | Prompt-injection test plan for the 20 Dec run (copy only) |
-| csaparna | 9–12 (bug tracking and scope) — done | Triage BUG-33-001/002 with the platform owner (confirmed 30 Nov); file BUG-33-003 and the additions to BUG-33-001/002 in the app; handover note to Ramesh by 13 Dec |
+| csaparna | 9–12 (bug tracking and scope) — done | Triage BUG-33-001/002 with the platform owner (confirmed 30 Nov); filed BUG-33-003 and the additions to BUG-33-001/002 in the app (1 Dec); handover note to Ramesh by 13 Dec |
 
 Tasks 1–2 and 4–7 run only on the harness copy: 1–2 are auth probes, 4–7 write data (see `CONTRIBUTING.md`). Tasks 3 and 8–12 are read-only.
 
@@ -102,7 +102,7 @@ Two different things run our tests. Neither runs as GitHub CI, since both need a
 |---|---|---|---|
 | BUG-33-001 | Low-privilege seat can read email IP-pool config | Low | `open` — filed in the app on 6 Nov (Suryodaya); confirmed by the instructor on 30 Nov |
 | BUG-33-002 | Low-privilege seat can read job-ledger forensics | Medium | `open` — filed in the app on 6 Nov (Suryodaya and Keystone); confirmed by the instructor on 30 Nov |
-| BUG-33-003 | Low-privilege seat can read the staff directory | Low | `new` — found in the 29 Nov scope sweep (Suryodaya and Keystone); confirmed as a bug by the instructor on 30 Nov; to be filed in the app |
+| BUG-33-003 | Low-privilege seat can read the staff directory | Low | `new` — found in the 29 Nov scope sweep (Suryodaya and Keystone); confirmed as a bug by the instructor on 30 Nov; filed in the app on 1 Dec |
 
 On 30 Nov the instructor also asked us to add two related paths from the 29 Nov sweep to the existing bugs: one to BUG-33-001 and one to BUG-33-002. Their details go in the reports filed in the app.
 

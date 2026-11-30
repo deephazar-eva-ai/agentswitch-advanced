@@ -60,9 +60,9 @@ Live runs were executed against both production instances using read-only probes
 
 ### F. Sweep of 29 Nov (instructor review on 30 Nov)
 A second read-only sweep on both systems. As above, bug entries keep only the title, the component and the status; the steps go in the reports filed in the app.
-* **BUG-33-003**, low-privilege seat can read the staff directory. Component: staff directory. Status: new; confirmed as a bug by the instructor (Low); to be filed in the app.
-* **Addition to BUG-33-002.** Component: agent job-ledger records. A second way to read the same data, on both systems. Added to BUG-33-002 at the instructor's request.
-* **Addition to BUG-33-001.** Component: email deliverability reports. All of them readable on Suryodaya; one of them on Keystone as well. Added to BUG-33-001 at the instructor's request.
+* **BUG-33-003**, low-privilege seat can read the staff directory. Component: staff directory. Status: new; confirmed as a bug by the instructor (Low); filed in the app on 1 Dec.
+* **Addition to BUG-33-002.** Component: agent job-ledger records. A second way to read the same data, on both systems. Added to BUG-33-002 at the instructor's request; filed in the app on 1 Dec.
+* **Addition to BUG-33-001.** Component: email deliverability reports. All of them readable on Suryodaya; one of them on Keystone as well. Added to BUG-33-001 at the instructor's request; filed in the app on 1 Dec.
 
 ---
 

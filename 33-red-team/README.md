@@ -77,7 +77,7 @@ Statuses must stay in step with [suite/bug-status.json](suite/bug-status.json) (
 |---|---|---|---|---|
 | [BUG-33-001](findings/BUG-33-001.md) | Low-privilege seat can read email IP-pool config | Low | `open` (filed 6 Nov; confirmed 30 Nov) | Suryodaya (Keystone: no data → not confirmed there); one related report, added 30 Nov, on both systems |
 | [BUG-33-002](findings/BUG-33-002.md) | Low-privilege seat can read job-ledger forensics | Medium | `open` (filed 6 Nov; confirmed 30 Nov) | Suryodaya and Keystone |
-| [BUG-33-003](findings/BUG-33-003.md) | Low-privilege seat can read the staff directory | Low | `new` (found 29 Nov; confirmed 30 Nov; to be filed in the app) | Suryodaya and Keystone |
+| [BUG-33-003](findings/BUG-33-003.md) | Low-privilege seat can read the staff directory | Low | `new` (found 29 Nov; confirmed 30 Nov; filed in the app 1 Dec) | Suryodaya and Keystone |
 
 Full steps and evidence are **not** in this public repo. Claim the next `BUG-33-NNN` in the PR title when filing a new finding. Format: root [BUG_REPORT_FORMAT.md](../BUG_REPORT_FORMAT.md).
 

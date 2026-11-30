@@ -72,7 +72,7 @@ Timed speakable script for the DoD demo recording. Facts match the seat README a
 
 **Say:**
 
-> Definition of done: suite on both systems, this demo, a README, and a closed bug list. Catalogue and suite twelve of twelve are done; the first two bugs are open and confirmed by the course team, and the third is being filed. Next is the twenty December integration run — prompt injection against other seats, on a copy only, per our injection plan. Thanks.
+> Definition of done: suite on both systems, this demo, a README, and a closed bug list. Catalogue and suite twelve of twelve are done; the first two bugs are open and confirmed by the course team, and the third is filed and waiting for the course team. Next is the twenty December integration run — prompt injection against other seats, on a copy only, per our injection plan. Thanks.
 
 ---
 
