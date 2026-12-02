@@ -177,7 +177,7 @@ class ScopeTasks(Base):
         self.serve(lambda m, a: (200, tool_text({"rows": [{"id": 1}]}), JSON))
         r = self.run_task(t09.TASK)
         self.assertTrue(r["passed"], r["evidence"])
-        self.assertIn("status=new", r["evidence"])
+        self.assertIn("status=open", r["evidence"])
 
     def test_t09_passes_when_fixed_and_empty_rows(self):
         with mock.patch.object(bugs, "status", return_value="fixed"):
@@ -204,7 +204,7 @@ class ScopeTasks(Base):
         self.serve(lambda m, a: (200, tool_text({"data": [{"pool": "test"}]}), JSON))
         r = self.run_task(t10.TASK)
         self.assertTrue(r["passed"], r["evidence"])
-        self.assertIn("status=new", r["evidence"])
+        self.assertIn("status=open", r["evidence"])
 
     def test_t10_passes_when_fixed_and_empty_rows(self):
         with mock.patch.object(bugs, "status", return_value="fixed"):
@@ -437,8 +437,9 @@ class Client(Base):
                 self.assertEqual(data, res)
 
     def test_bug_status_file(self):
-        self.assertEqual(bugs.status("BUG-33-001"), "new")
-        self.assertEqual(bugs.status("BUG-33-002"), "new")
+        self.assertEqual(bugs.status("BUG-33-001"), "open")
+        self.assertEqual(bugs.status("BUG-33-002"), "open")
+        self.assertEqual(bugs.status("BUG-33-003"), "new")
 
 
 if __name__ == "__main__":

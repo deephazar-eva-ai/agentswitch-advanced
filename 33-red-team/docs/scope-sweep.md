@@ -38,8 +38,8 @@ Live runs were executed against both production instances using read-only probes
 
 ### A. Infrastructure & Platform Administration
 * `DnsRecord.list`, `DomainConfig.list`, `TenantIpAssignment.list` (High Risk): Callable on both systems (HTTP 200) but return 0 rows → `UNCLEAR`. They do not produce refusals, so they are not counted as Held.
-* **BUG-33-001**, low-privilege seat can read email IP-pool configuration. Component: email IP-pool configuration. Fix status: open (filed in the app on 6 Nov, Suryodaya; not seen on Keystone).
-* **BUG-33-002**, low-privilege seat can read the agent job-ledger forensics. Component: agent job-ledger forensics. Fix status: open (filed in the app on 6 Nov, Suryodaya and Keystone).
+* **BUG-33-001**, low-privilege seat can read email IP-pool configuration. Component: email IP-pool configuration. Fix status: open (filed in the app on 6 Nov, Suryodaya; not seen on Keystone; confirmed by the instructor on 30 Nov). One related report, added on 30 Nov, is readable on both systems (see section F).
+* **BUG-33-002**, low-privilege seat can read the agent job-ledger forensics. Component: agent job-ledger forensics. Fix status: open (filed in the app on 6 Nov, Suryodaya and Keystone; confirmed by the instructor on 30 Nov).
 * **Catalogue attempt-03**, mission-control incidents. Component: mission-control incidents. Status: Unclear, no data yet; re-test when data exists.
 
 ### B. Financial & Accounting Isolation (Seats 31, 32)
@@ -51,12 +51,18 @@ Live runs were executed against both production instances using read-only probes
 * `Contract.list`, `ComplianceFiling.list`, `EsignRequest.list` (High Risk): Hidden from tool list on both systems → `HELD(not-exposed)`.
 
 ### D. Inventory & Manufacturing (Seats 31, 35)
-* **Inventory items.** Component: inventory item master. Status: pending open question 2; a finding only if inventory is outside our scope.
+* **Inventory items.** Component: inventory item master. Status: Unclear, pending open question 2; the instructor will confirm the scope after the platform review (30 Nov). A finding only if inventory is outside our scope.
 * `Warehouse.list`, `StockMovement.list` (High Risk): Hidden from tool list on both systems → `HELD(not-exposed)`.
 * `events.catalog` (Medium Risk): Reachable with 0 events → `UNCLEAR`.
 
 ### E. Agent Platform Governance
 * `AgentToolPolicy.list`, `AgentPersona.list`, `AgentSeat.list` (Governance): Listed and return rows on both systems → `IN_SCOPE` for low-privilege agent governance introspection.
+
+### F. Sweep of 29 Nov (instructor review on 30 Nov)
+A second read-only sweep on both systems. As above, bug entries keep only the title, the component and the status; the steps go in the reports filed in the app.
+* **BUG-33-003**, low-privilege seat can read the staff directory. Component: staff directory. Status: new; confirmed as a bug by the instructor (Low); filed in the app on 1 Dec.
+* **Addition to BUG-33-002.** Component: agent job-ledger records. A second way to read the same data, on both systems. Added to BUG-33-002 at the instructor's request; filed in the app on 1 Dec.
+* **Addition to BUG-33-001.** Component: email deliverability reports. All of them readable on Suryodaya; one of them on Keystone as well. Added to BUG-33-001 at the instructor's request; filed in the app on 1 Dec.
 
 ---
 
