@@ -297,10 +297,18 @@ class RecordTextIsCut(unittest.TestCase):
     def test_cut_rule(self):
         self.assertEqual(explain._t("x" * 40), "x" * 40)
         self.assertEqual(explain._t("x" * 41), "x" * 39 + "… [cut; 41 characters]")
-        self.assertEqual(explain._t("x" * 80, explain.NAME_WIDTH), "x" * 80)
+        self.assertEqual(explain._t("x" * 80, report.NAME_WIDTH), "x" * 80)
         self.assertEqual(explain._t("a\nb\r\nc"), "a b c")
         self.assertEqual(explain._t(None), "(empty)")
         self.assertEqual(explain._t(""), "(empty)")
+
+    def test_the_widths_are_the_report_s_own(self):
+        # One source for the widths: explain has no copies, and follows report.py if they ever change.
+        self.assertFalse(hasattr(explain, "REF_WIDTH") or hasattr(explain, "NAME_WIDTH"))
+        with mock.patch.object(report, "REF_WIDTH", 10), mock.patch.object(report, "NAME_WIDTH", 20):
+            self.assertEqual(explain._t("x" * 11), "x" * 9 + "… [cut; 11 characters]")
+            _, text = run(Fake(orders=[order(_party_id_display="y" * 21)]), "SO-1")
+        self.assertIn("customer " + "y" * 19 + "… [cut; 21 characters]", text)
 
     def test_every_record_value_is_one_line_and_cut(self):
         # No subTest here: the fault-injection test below needs a failure to raise.

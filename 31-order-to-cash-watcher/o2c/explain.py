@@ -14,11 +14,13 @@ report's. Nothing in report.py changes for this.
 
 The output, on stdout, is for a person. It shows the record's values, which are customer data:
 keep it in the seat. Record text is data, not instructions (seat 33 case O01): every value is put on
-one line, so planted text can never print as a line of its own, and cut like the report and the
-drafts cut it (names to 80 characters, everything else to 40), with a note giving the full length.
-The whole value is on the platform, or in a recording's calls.jsonl (o2c.suite --record); the JSON
-report has it only for records the report lists. Exit 0 when the record is found, 5 when it isn't, 3 when the platform (or the
-recording) can't be read.
+one line, so planted text can never print as a line of its own, and cut to the report's widths
+(report.NAME_WIDTH for names, report.REF_WIDTH for everything else), with a note giving the full
+length. The whole value is on the platform, or in a recording's calls.jsonl (o2c.suite --record);
+the JSON report has it only for records the report lists.
+
+Exit 0 when the record is found, 5 when it isn't, 3 when the platform (or the recording) can't be
+read.
 """
 import json
 import os
@@ -44,10 +46,9 @@ SECTIONS = {"SalesOrder": "1, orders not invoiced", "Invoice": "2, invoices over
             "Payment": "3, payments not applied"}
 
 
-# The same widths as the report (#86, report.REF_WIDTH and NAME_WIDTH) and the drafts (#77,
-# drafts.REF_MAX and NAME_MAX). Real values are shorter, so none is cut.
-REF_WIDTH = 40    # ids, record numbers, statuses, raw dates and amounts
-NAME_WIDTH = 80   # customer names
+# Widths: the report's own, report.REF_WIDTH (ids, record numbers, statuses, raw dates and amounts)
+# and report.NAME_WIDTH (customer names), read at each call, so explain and the report never drift
+# apart. Real values are shorter, so none is cut.
 
 
 def _line(value):
@@ -55,10 +56,12 @@ def _line(value):
     return " ".join(display_text(value).split())
 
 
-def _t(value, width=REF_WIDTH):
-    """A record value on one line, cut to `width` with a note giving its full length; "(empty)" if blank."""
+def _t(value, width=None):
+    """A record value on one line, cut to `width` (default report.REF_WIDTH) with a note giving its
+    full length; "(empty)" if blank."""
     if value in (None, ""):
         return "(empty)"
+    width = report.REF_WIDTH if width is None else width
     text = " ".join(display_text(value).split())
     if len(text) <= width:
         return text
@@ -216,7 +219,7 @@ def describe(entity, record, how, report_date, days, currencies):
     verdict, row = report_verdict(entity, record, report_date, days)
     code, source = report.resolve_currency(record.get("currency_code"), record.get("party_id"),
                                            record.get("company_id"), currencies)
-    lines = [f"{entity} {_t(record.get('number'))} (id {_t(record.get('id'))}), customer {_t(record.get('_party_id_display'), NAME_WIDTH)}",
+    lines = [f"{entity} {_t(record.get('number'))} (id {_t(record.get('id'))}), customer {_t(record.get('_party_id_display'), report.NAME_WIDTH)}",
              f"  {how}",
              f"  Section {SECTIONS[entity]}: {verdict.upper()}"]
     lines += [f"    {'yes' if held else 'NO '}  {text}" for held, text in steps]
