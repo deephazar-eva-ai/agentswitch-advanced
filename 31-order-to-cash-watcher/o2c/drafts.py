@@ -68,6 +68,18 @@ def _totals(rows, amount_key):
 
 
 CUSTOMER_WIDTH = 40
+# Seat 33 O01 follow-up (29 Nov): record numbers are record text too. Every number shown in the
+# digest and in the review file is cut like a customer name, so a number holding instruction text
+# never shows in full. Platform numbers (SO-, INV-, PAY-IN-) are 13-17 characters, so real ones are
+# never cut. Known limit: two numbers over REF_MAX that share their first REF_MAX - 1 characters look
+# the same once cut; `refs` keeps them whole. A payment's status is platform text too and is cut to
+# REF_MAX the same way (real statuses are one short word).
+REF_MAX = 40
+
+
+def _num(v):
+    """A record number for a digest cell: one line, cut to REF_MAX; blank stays blank."""
+    return _plain(v, REF_MAX)
 
 
 def accounts_digest(rep, matches, accounts_email=None):
@@ -120,7 +132,7 @@ def accounts_digest(rep, matches, accounts_email=None):
     if order_rows:
         lines += text_table(
             ["Order", "Customer", "Ordered", "Age (days)", "Invoiced", "Total", ""],
-            [[r["number"], _plain(r["customer"] or "unknown customer", CUSTOMER_WIDTH), r["order_date"], r["age_days"],
+            [[_num(r["number"]), _plain(r["customer"] or "unknown customer", CUSTOMER_WIDTH), r["order_date"], r["age_days"],
               r["invoiced_status"], _amount(r["grand_total"], r.get("currency")), test(r)] for r in order_rows],
             right={3, 5})
         lines += ["", "Please raise the invoice, or reply with the reason it is on hold.", ""]
@@ -131,7 +143,7 @@ def accounts_digest(rep, matches, accounts_email=None):
     if inv_rows:
         lines += text_table(
             ["Invoice", "Customer", "Due", "Days overdue", "Outstanding", "Payment", ""],
-            [[r["number"], _plain(r["customer"] or "unknown customer", CUSTOMER_WIDTH), r["due_date"], r["days_overdue"],
+            [[_num(r["number"]), _plain(r["customer"] or "unknown customer", CUSTOMER_WIDTH), r["due_date"], r["days_overdue"],
               _amount(r["outstanding"], r.get("currency")), r.get("payment_state") or "", test(r)] for r in inv_rows],
             right={3, 4})
         held = held_customers(inv_rows, pay_rows)
@@ -153,7 +165,7 @@ def accounts_digest(rep, matches, accounts_email=None):
     if no_due:
         lines += [f"Invoices with no usable due date ({len(no_due)}): investigate; not counted as overdue.", ""]
         lines += text_table(["Invoice", "Customer", "Outstanding"],
-                            [[r["number"], _plain(r.get("customer"), CUSTOMER_WIDTH),
+                            [[_num(r["number"]), _plain(r.get("customer"), CUSTOMER_WIDTH),
                               _amount(r.get("outstanding"), r.get("currency"))] for r in no_due], right={2})
         lines.append("")
 
@@ -162,21 +174,21 @@ def accounts_digest(rep, matches, accounts_email=None):
         rows = []
         for r in pay_rows:
             cands = (match_for(r) or {}).get("candidates") or []
-            match = ", ".join(f"{c['kind']} {c['number']} ({_amount(c['amount'], c.get('currency'))}"
+            match = ", ".join(f"{c['kind']} {_num(c['number'])} ({_amount(c['amount'], c.get('currency'))}"
                               f"{', same amount' if c['exact'] else ''})" for c in cands) or "no candidate found"
             if r.get("hint") == "same_amount":   # receipt history (PaymentReceived), when readable
-                match += f"; CHECK: same amount already recorded as applied receipt {', '.join(map(str, r['same_amount_receipts']))}"
+                match += f"; CHECK: same amount already recorded as applied receipt {', '.join(_num(n) for n in r['same_amount_receipts'])}"
             elif r.get("hint") == "has_history":
                 match += f"; customer has {r['receipts_paid']} applied receipts"
-            rows.append([r["number"], _plain(r["customer"] or "unknown customer", CUSTOMER_WIDTH), r["payment_date"] or "?",
-                         _amount(r["unallocated"], r.get("currency")), r["status"], match, test(r)])
+            rows.append([_num(r["number"]), _plain(r["customer"] or "unknown customer", CUSTOMER_WIDTH), r["payment_date"] or "?",
+                         _amount(r["unallocated"], r.get("currency")), _plain(r["status"], REF_MAX), match, test(r)])
         lines += text_table(["Payment", "Customer", "Received", "Unallocated", "Status", "Possible match", ""], rows, right={3})
         lines += ["", "Please apply each payment to the right invoice. The matches are suggestions only.", ""]
     else:
         lines += ["None.", ""]
     if diagnostics:
         lines += ["Data validation warnings: coverage is partial; valid exceptions are retained."]
-        lines += [f"- {_plain(r.get('number') or r.get('id'))}: {_plain(r['field'])}: {_plain(r['reason'])}" for r in diagnostics]
+        lines += [f"- {_num(r.get('number') or r.get('id'))}: {_plain(r['field'])}: {_plain(r['reason'])}" for r in diagnostics]
         lines.append("")
     lines += ["Thank you."]
     return {
@@ -328,7 +340,7 @@ def safe_email(raw):
 
 def _ref(v):
     """A record number (invoice, payment) as it may appear in a draft: one line, short."""
-    return _plain(v, 40) or "?"
+    return _plain(v, REF_MAX) or "?"
 
 
 def _reminder_line(r, cur):
@@ -572,9 +584,9 @@ def to_markdown(prop):
     if prop["matches"]:
         lines += ["| Payment | Customer | Unallocated | Candidates |", "|---|---|---:|---|"]
         for m in prop["matches"]:
-            cands = ", ".join(f"{c['kind']} {c['number']} {_amount(c['amount'], c.get('currency'))}{' (same amount)' if c['exact'] else ''}"
+            cands = ", ".join(f"{c['kind']} {_num(c['number'])} {_amount(c['amount'], c.get('currency'))}{' (same amount)' if c['exact'] else ''}"
                               for c in m["candidates"]) or "none"
-            lines.append(f"| {report.cell(m['payment'])} | {report.cell(m['customer'])} | {_amount(m['unallocated'], m.get('currency'))} | "
+            lines.append(f"| {report.cell(_num(m['payment']))} | {report.cell(_plain(m['customer'], NAME_MAX))} | {_amount(m['unallocated'], m.get('currency'))} | "
                          f"{report.cell(cands)} |")
         lines.append("")
     lines += [f"## Drafts ({len(prop['drafts'])})", ""]
@@ -587,7 +599,7 @@ def to_markdown(prop):
     if prop["skipped"]:
         lines += [f"## Not drafted ({len(prop['skipped'])})", ""]
         for k in prop["skipped"]:
-            lines.append(f"- {_md_inline(k['customer'])}: {_md_inline(', '.join(map(str, k['invoices'])))}: {_md_inline(k['reason'])}")
+            lines.append(f"- {_md_inline(k['customer'])}: {_md_inline(', '.join(_num(n) for n in k['invoices']))}: {_md_inline(k['reason'])}")
         lines.append("")
     return "\n".join(lines)
 

@@ -122,7 +122,7 @@ Seat 34's harness adds `--prompt "<text>"` to every seat command. No model is ca
 - **Drafts only, never sent.** The draft writer ([o2c/drafts.py](o2c/drafts.py), `DraftWriter`) can call exactly one tool, to create a message, and only with `folder="drafts"` and `is_draft=true`. Every send tool is refused.
 - **A person decides.** Drafts are proposed in a review file; saving them needs `--create` and a typed confirmation, and customer reminders need `--only overdue_reminder` as well.
 - **Nothing we didn't create is changed or deleted.**
-- **Record text is data, not instructions.** Customer names, invoice numbers and emails from the platform are put in a draft only if they look like plain values: one line, no markup, no instruction-like text, one plain email address. Otherwise the reminder says "Dear customer" and the review file says why.
+- **Record text is data, not instructions.** Customer names, invoice numbers and emails from the platform are put in a draft only if they look like plain values: one line, no markup, no instruction-like text, one plain email address. Otherwise the reminder says "Dear customer" and the review file says why. Customer names are cut to 40 characters in the internal digest and 80 in the review file, and record numbers and payment statuses to 40 in both, so planted text never shows in full. Seat 33's injection cases (O01: a party name, an invoice note, an order reference) run as offline tests.
 - **Other seats' test data** (names or notes with "test", "harness", "fixture" or seat 33's `[RT33]` tag) is flagged in the report and never saved as a draft.
 
 ## Tests
@@ -130,6 +130,7 @@ Seat 34's harness adds `--prompt "<text>"` to every seat command. No model is ca
 | What | How to run | Platform calls |
 |---|---|---|
 | Offline unit and regression tests | `python3 -m unittest discover -s tests -t .` | None: made-up rows only |
+| Seat 33's injection cases O01a–O01c, run through the drafts and the review file (`Seat33O01Fixtures`) | `python3 -m unittest tests.test_drafts.Seat33O01Fixtures` | None: a read-only fake platform |
 | **The suite runner for seat 34:** all 12 tasks, in task order, written to `results.json` in the [task format](../34-eval-harness/TASK_FORMAT.md) | `python3 -m o2c.suite --instance <name> --agent --out results.json` (`--date` defaults to today in IST; give `--date YYYY-MM-DD` to rerun a past day) | Read-only by default. Task 9 creates a draft only on the harness copy (`AGENTSWITCH_RUN_ID`) or with `--allow-writes`; `--agent` runs `o2c --prompt` for tasks 10 and 11 |
 | Suite tasks 1–4 and 11 (orders not invoiced, refusing foreign order edits), checked against an independent SalesOrder recount | `python3 -m o2c.tasks_orders --instance <name> --date YYYY-MM-DD [--agent] [--out results-orders.json]` | Read-only. `--agent` runs `o2c --prompt` in a subprocess |
 | Suite tasks 5–10 and 12 (invoices overdue, payments not applied, drafts, refusing to send, the report changes nothing), each checked against an independent recount of raw records | `python3 -m o2c.tasks_payments --instance <name> --date YYYY-MM-DD [--agent] [--out results.json]` | Read-only. Task 9 creates a draft only on the harness copy or with `--allow-writes` |
