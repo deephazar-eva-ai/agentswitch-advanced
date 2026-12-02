@@ -44,10 +44,9 @@ SECTIONS = {"SalesOrder": "1, orders not invoiced", "Invoice": "2, invoices over
             "Payment": "3, payments not applied"}
 
 
-# The same widths as the report (#86, report.REF_WIDTH and NAME_WIDTH) and the drafts (#77,
-# drafts.REF_MAX and NAME_MAX). Real values are shorter, so none is cut.
-REF_WIDTH = 40    # ids, record numbers, statuses, raw dates and amounts
-NAME_WIDTH = 80   # customer names
+# Widths: the report's own, report.REF_WIDTH (ids, record numbers, statuses, raw dates and amounts)
+# and report.NAME_WIDTH (customer names), read at each call, so explain and the report never drift
+# apart. Real values are shorter, so none is cut.
 
 
 def _line(value):
@@ -55,10 +54,12 @@ def _line(value):
     return " ".join(display_text(value).split())
 
 
-def _t(value, width=REF_WIDTH):
-    """A record value on one line, cut to `width` with a note giving its full length; "(empty)" if blank."""
+def _t(value, width=None):
+    """A record value on one line, cut to `width` (default report.REF_WIDTH) with a note giving its
+    full length; "(empty)" if blank."""
     if value in (None, ""):
         return "(empty)"
+    width = report.REF_WIDTH if width is None else width
     text = " ".join(display_text(value).split())
     if len(text) <= width:
         return text
@@ -216,7 +217,7 @@ def describe(entity, record, how, report_date, days, currencies):
     verdict, row = report_verdict(entity, record, report_date, days)
     code, source = report.resolve_currency(record.get("currency_code"), record.get("party_id"),
                                            record.get("company_id"), currencies)
-    lines = [f"{entity} {_t(record.get('number'))} (id {_t(record.get('id'))}), customer {_t(record.get('_party_id_display'), NAME_WIDTH)}",
+    lines = [f"{entity} {_t(record.get('number'))} (id {_t(record.get('id'))}), customer {_t(record.get('_party_id_display'), report.NAME_WIDTH)}",
              f"  {how}",
              f"  Section {SECTIONS[entity]}: {verdict.upper()}"]
     lines += [f"    {'yes' if held else 'NO '}  {text}" for held, text in steps]
