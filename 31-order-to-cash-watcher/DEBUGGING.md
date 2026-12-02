@@ -64,7 +64,7 @@ SalesOrder SO-2026-00042 (id 1a2b…), customer …
 ```
 
 - It takes an id or a number, and works for orders, invoices and payments. It stops at the first rule that fails.
-- Record values are shown on one line and cut like the report shows them: customer names to 80 characters, everything else to 40, ending `… [cut; N characters]`. A planted line break or instruction text can't print as a line of its own. For the whole value, read the record in the JSON report.
+- Record values are shown on one line and cut like the report shows them: customer names to 80 characters, everything else to 40, ending `… [cut; N characters]`. A planted line break or instruction text can't print as a line of its own. For the whole value, look at the record on the platform, or in a recording's `calls.jsonl` (`o2c.suite --record`, section 4). The JSON report has it only for records the report lists, and the records you explain are often ones it leaves out.
 - The verdict is `report.py`'s own: its section function run on that one record, so the explanation can't disagree with the report. If the step-by-step walk ever disagrees, it prints a warning, and the report's verdict is the one shown.
 - It reads what the report reads, with the same filters, so a suite recording answers it offline, on the recorded date and days. A record the report never reads (a draft order, a supplier bill, an outgoing payment) is then looked for with no filter. A replay can only do that if the recorded run made the same read.
 - `--days` and `--date` work as for the report. It prints no ID list and no `AGENT_RESULT`. Exit 5 means no record has that id or number.

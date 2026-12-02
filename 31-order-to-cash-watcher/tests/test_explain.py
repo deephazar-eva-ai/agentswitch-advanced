@@ -268,20 +268,23 @@ def planted_records(v=lambda base: base + PLANT):
     """Records that, between them, reach every rule step that prints a record value."""
     p = dict(_party_id_display=v("Larchmont Pumps"))
     return dict(
-        orders=[order(id=v("so-a"), number="SO-A", **p),                               # in: number, id, customer
+        # Amounts are planted too: explain prints the report's parsed numbers for them, never the raw text.
+        orders=[order(id=v("so-a"), number="SO-A", grand_total=v("100"), **p),         # in: number, id, customer
                 order(id="so-b", number="SO-B", docstatus=v("9"), **p),                # docstatus value
                 order(id="so-c", number="SO-C", invoiced_status=v("billed"), **p),    # invoiced_status
                 order(id="so-d", number="SO-D", date=v("someday"), **p),              # unusable date
                 order(id="so-e", number=v("SO-E"), **p)],                              # long number
         invoices=[invoice(id="inv-a", number="INV-A", direction=v("sideways"), **p),
+                  invoice(id="inv-d", number="INV-D", amount_paid=v("5"), grand_total=v("55"), **p),   # overdue
                   invoice(id="inv-b", number="INV-B", due_date=v("soon"), **p),
                   invoice(id="inv-c", number="INV-C", outstanding=v("lots"), **p)],
         payments=[payment(id="pay-a", number="PAY-A", type=v("pay"), **p),
                   payment(id="pay-b", number="PAY-B", unallocated=v("some"), **p),
-                  payment(id="pay-c", number="PAY-C", status=v("submitted"), **p)])
+                  payment(id="pay-c", number="PAY-C", status=v("submitted"), amount=v("30"), **p)])
 
 
-WANTED = ("SO-A", "SO-B", "SO-C", "SO-D", "SO-E" + PLANT, "INV-A", "INV-B", "INV-C", "PAY-A", "PAY-B", "PAY-C")
+WANTED = ("SO-A", "SO-B", "SO-C", "SO-D", "SO-E" + PLANT, "INV-A", "INV-B", "INV-C", "INV-D", "PAY-A", "PAY-B",
+          "PAY-C")
 
 
 class RecordTextIsCut(unittest.TestCase):
@@ -345,7 +348,8 @@ class RecordTextIsCut(unittest.TestCase):
             def v(base):
                 return base + "".join(rng.choice(bits) for _ in range(rng.randint(0, 6))) + PLANT
             fake = Fake(**planted_records(v))
-            for wanted in ("SO-A", "SO-B", "SO-C", "SO-D", "INV-A", "INV-B", "INV-C", "PAY-A", "PAY-B", "PAY-C"):
+            for wanted in ("SO-A", "SO-B", "SO-C", "SO-D", "INV-A", "INV-B", "INV-C", "INV-D", "PAY-A", "PAY-B",
+                           "PAY-C"):
                 _, text = run(fake, wanted)
                 self.assertNotIn("TAILX", text, f"trial {trial}")
                 for bad in ("\u200b", "\u202e", "\x1b", "\r", "\t"):
