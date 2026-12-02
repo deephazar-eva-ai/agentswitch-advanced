@@ -50,10 +50,11 @@ For Suryodaya, set `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN` to its values,
   it; `propose()` splits long drafts. Any new draft kind must go through `fit_body()`.
 - **Record text is cut, and secrets are masked, wherever a person reads it** (2 Dec, #86-#88). In the report's
   Markdown, pass a width to `report.cell()`: `REF_WIDTH` (40) for numbers, statuses and terms, `NAME_WIDTH` (80) for
-  names. `--explain` puts every value through `explain._t()`, which also puts it on one line. Every command calls
-  `output.safe_console()` before printing, so stdout and stderr show secrets as `***`; any new file or platform write
-  must go through `redact.redact()` or `redact_value()`. Only `*_TOKEN`, `*_PASSWORD`, `*_SECRET`, `*_API_KEY` and
-  similar names count, never a plain `*_KEY`: a masked order id would change the answer.
+  names. `--explain` puts every value through `explain._t()`, which also puts it on one line and uses the same report
+  widths (#90): change them only in `report.py`. Every command calls `output.safe_console()` before printing, so
+  stdout and stderr show secrets as `***`; any new file or platform write must go through `redact.redact()` or
+  `redact_value()`. Only `*_TOKEN`, `*_PASSWORD`, `*_SECRET`, `*_API_KEY` and similar names count, never a plain
+  `*_KEY`: a masked order id would change the answer.
 - **Exit codes:** `0` done, `2` bad options, `3` the platform could not be read, with one line saying why. Seat 34's
   harness shows the last line. `o2c.suite` adds `1` (a task failed), and gives `3` after one failed first read, with every
   task still in `results.json`. The official run's `agentswitch-harness.toml` (#82) turns `1` into `0` only when

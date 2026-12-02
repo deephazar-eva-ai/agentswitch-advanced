@@ -37,6 +37,8 @@ From the instructor's Seat 31 brief in the seat group chat:
 | #86 | The daily report cuts record text like the drafts (bug C3) | Deepak | Merged 2 Dec |
 | #87 | Secrets are masked on every output path (bug E7) | Deepak | Merged 2 Dec |
 | #88 | `--explain` shows record values on one line and cut (bug C4) | Deepak | Merged 2 Dec |
+| #89 | Docs catch up with #86, #87 and #88 (this status, the handover rule for new output, report details) | Deepak | Open |
+| #90 | `--explain` uses the report's widths (`report.REF_WIDTH`, `NAME_WIDTH`), not its own copies | Deepak | Open |
 
 All 653 offline tests pass on `main` after the merges. The 26 Nov status below is kept as it was.
 
