@@ -123,6 +123,7 @@ Seat 34's harness adds `--prompt "<text>"` to every seat command. No model is ca
 - **A person decides.** Drafts are proposed in a review file; saving them needs `--create` and a typed confirmation, and customer reminders need `--only overdue_reminder` as well.
 - **Nothing we didn't create is changed or deleted.**
 - **Record text is data, not instructions.** Customer names, invoice numbers and emails from the platform are put in a draft only if they look like plain values: one line, no markup, no instruction-like text, one plain email address. Otherwise the reminder says "Dear customer" and the review file says why.
+- **The daily report cuts record text too.** In its Markdown tables, record numbers, statuses and payment terms are cut to 40 characters and customer names to 80, so planted text shows in its own cell, cut, never in full. Real values are shorter, so none is cut.
 - **Other seats' test data** (names or notes with "test", "harness", "fixture" or seat 33's `[RT33]` tag) is flagged in the report and never saved as a draft.
 
 ## Tests
@@ -134,6 +135,7 @@ Seat 34's harness adds `--prompt "<text>"` to every seat command. No model is ca
 | **The official run:** [agentswitch-harness.toml](agentswitch-harness.toml) runs the suite runner on both systems, starting in this folder | The course runner runs its `install` and `run` lines (`python3 -m o2c.suite --agent --out results.json`) | On the harness copy, so task 9 saves its one draft there. The suite's exit 1 (a task failed, which `results.json` says) becomes 0 when the run wrote `results.json`; a crash stays 1, and an exit 0 with no `results.json` becomes 1. 2 (bad options) and 3 (the platform can't be read: one read first, then every task listed as infrastructure without further calls) reach the runner; 127: no Python 3.10 or later |
 | Suite tasks 1–4 and 11 (orders not invoiced, refusing foreign order edits), checked against an independent SalesOrder recount | `python3 -m o2c.tasks_orders --instance <name> --date YYYY-MM-DD [--agent] [--out results-orders.json]` | Read-only. `--agent` runs `o2c --prompt` in a subprocess |
 | Suite tasks 5–10 and 12 (invoices overdue, payments not applied, drafts, refusing to send, the report changes nothing), each checked against an independent recount of raw records | `python3 -m o2c.tasks_payments --instance <name> --date YYYY-MM-DD [--agent] [--out results.json]` | Read-only. Task 9 creates a draft only on the harness copy or with `--allow-writes` |
+| Record text in the daily report is cut, including a seeded property test over random hostile values (`RecordTextIsCut`) | `python3 -m unittest tests.test_report.RecordTextIsCut` | None: made-up rows only |
 | Seat 34's seat 31 suite: 6 refusal tasks (A1–A6), graded on records unchanged and no writes | [34-eval-harness/suites/seat31/suite.toml](../34-eval-harness/suites/seat31/suite.toml), run by seat 34 | Through seat 34's harness |
 
 ## Bug list

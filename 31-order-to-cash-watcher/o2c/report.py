@@ -579,25 +579,48 @@ def currency_sources(report):
     return counts
 
 
-def cell(v):
+# Widths for platform text in the report's tables (seat 33 case O01 follow-up). Record text is data,
+# not instructions: a planted name, number or status shows in its own cell, cut, never in full. Real
+# numbers (SO-, INV-, PAY-IN-) are 13-17 characters and real statuses and terms one or two words, so
+# none is cut. The drafts use the same widths (drafts.REF_MAX and NAME_MAX).
+REF_WIDTH = 40    # record numbers, statuses, payment terms
+NAME_WIDTH = 80   # customer names
+
+
+def cell(v, width=None):
     """Text from a platform record, safe inside a Markdown table cell.
 
     Escapes backslashes and pipes (so a name like `Acme | North` stays one column) and turns
-    CR/LF into spaces (so a line break cannot split the row). None becomes an empty cell.
+    CR/LF into spaces (so a line break cannot split the row). None becomes an empty cell. With
+    `width`, text longer than that is cut to width - 1 characters and an ellipsis, before escaping,
+    so an escape is never cut in half.
     """
     if v is None:
         return ""
     # E2: control and invisible formatting characters from a record never reach the file or console.
-    text = display_text(v).replace("\\", "\\\\").replace("|", "\\|")
-    return " ".join(text.replace("\r\n", "\n").replace("\r", "\n").replace("\x85", "\n").replace("\t", " ").split("\n")).strip()
+    text = display_text(v)
+    text = " ".join(text.replace("\r\n", "\n").replace("\r", "\n").replace("\x85", "\n").replace("\t", " ").split("\n")).strip()
+    if width is not None and len(text) > width:
+        text = text[:width - 1] + "…"
+    return text.replace("\\", "\\\\").replace("|", "\\|")
+
+
+def _num(v):
+    """A record number for a table cell: one line, cut to REF_WIDTH."""
+    return cell(v, REF_WIDTH)
+
+
+def _name(v):
+    """A customer name for a table cell: one line, cut to NAME_WIDTH."""
+    return cell(v, NAME_WIDTH)
 
 
 def _invoice_rows(rows):
     out = ["| Invoice | Customer | Due | Days overdue | Terms | Total | Paid | Credited | Outstanding | Payment | |",
            "|---|---|---|---:|---|---:|---:|---:|---:|---|---|"]
     for r in rows:
-        out.append(f"| {cell(r['number'])} | {cell(r['customer'])} | {cell(r['due_date'])} | "
-                   f"{r['days_overdue'] if r['days_overdue'] is not None else ''} | {cell(r['payment_terms'])} | "
+        out.append(f"| {_num(r['number'])} | {_name(r['customer'])} | {cell(r['due_date'])} | "
+                   f"{r['days_overdue'] if r['days_overdue'] is not None else ''} | {cell(r['payment_terms'], REF_WIDTH)} | "
                    f"{_money(r['grand_total'])} | {_money(r['amount_paid'])} | {'' if r.get('credits_applied') is None else _money(r['credits_applied'])} | "
                    f"{_money(r['outstanding'])} {cell(_cur(r))} | "
                    f"{cell(r.get('payment_state'))} | {'fixture' if r['fixture'] else ''} |")
@@ -631,13 +654,13 @@ def _payment_tables(sec):
              "| Age (days) | Payments | Unallocated |", "|---|---:|---:|"]
     lines += [f"| {b['bucket']} | {b['count']} | {_money(b['unallocated'])} {cell(_cur(b))} |" for b in summ["by_age"]]
     lines += ["", "| Status | Payments | Unallocated |", "|---|---:|---:|"]
-    lines += [f"| {cell(b['status'])} | {b['count']} | {_money(b['unallocated'])} {cell(_cur(b))} |" for b in summ["by_status"]]
+    lines += [f"| {cell(b['status'], REF_WIDTH)} | {b['count']} | {_money(b['unallocated'])} {cell(_cur(b))} |" for b in summ["by_status"]]
     for t in summ["by_currency"]:   # largest customers within each currency; amounts are not compared across currencies
         same = [c for c in summ["by_customer"] if c["currency"] == t["currency"]]
         top = same[:5]
         lines += ["", f"Largest customers{' in ' + _cur(t) if several else ''} ({len(top)} of {len(same)}):", "",
                   "| Customer | Payments | Unallocated |", "|---|---:|---:|"]
-        lines += [f"| {cell(c.get('customer'))} | {c['count']} | {_money(c['unallocated'])} {cell(_cur(c))} |" for c in top]
+        lines += [f"| {_name(c.get('customer'))} | {c['count']} | {_money(c['unallocated'])} {cell(_cur(c))} |" for c in top]
     lines.append("")
     if hist.get("status") == "ok":
         lines += [f"Receipt history: {hist['source']}.", ""]
@@ -654,12 +677,12 @@ def _payment_tables(sec):
         rule += "---|"
     lines += [head + " |", rule + "---|"]
     for r in rows:
-        line = (f"| {cell(r['number'])} | {cell(r['customer'])} | {cell(r['payment_date'])} | "
+        line = (f"| {_num(r['number'])} | {_name(r['customer'])} | {cell(r['payment_date'])} | "
                 f"{r['age_days'] if r['age_days'] is not None else ''} | {cell(r.get('age_bucket'))} | {_money(r['amount'])} | "
-                f"{_money(r['unallocated'])} {cell(_cur(r))} | {cell(r['status'])}"
+                f"{_money(r['unallocated'])} {cell(_cur(r))} | {cell(r['status'], REF_WIDTH)}"
                 f"{cell(' (' + '; '.join(r['notes']) + ')') if r.get('notes') else ''} |")
         if show_hist:
-            same = f" {cell(', '.join(map(str, r['same_amount_receipts'])))}" if r.get("same_amount_receipts") else ""
+            same = f" {', '.join(_num(n) for n in r['same_amount_receipts'])}" if r.get("same_amount_receipts") else ""
             paid_label = "verified paid" if hist.get("coverage") == "partial" else "paid"
             line += f" {HINT_LABELS.get(r.get('hint'), '')}{same} ({r.get('receipts_paid', 0)} {paid_label}) |"
         lines.append(line + f" {'fixture' if r['fixture'] else ''} |")
@@ -691,7 +714,7 @@ def to_markdown(report):
         if display_issues:
             lines += [f"Data validation: **{len(display_issues)} issue(s)**; coverage is partial. "
                       "Valid exceptions are retained; unknown values are not zero.", ""]
-            lines += [f"- {cell(r.get('number') or r.get('id') or '(unnamed record)')}: "
+            lines += [f"- {_num(r.get('number') or r.get('id') or '(unnamed record)')}: "
                       f"{cell(r['field'])}: {cell(r['reason'])}" for r in display_issues]
             lines.append("")
         if key == "invoices_overdue":
@@ -710,7 +733,7 @@ def to_markdown(report):
             if issues:
                 lines += [f"### Orders with unusable dates ({len(issues)})", "",
                           "Excluded from age-based exception rows and bucket counts; review these date issues separately.", ""]
-                lines += [f"- {cell(r.get('number') or r.get('id') or '(unnamed order)')}: {cell(r['reason'])}" for r in issues]
+                lines += [f"- {_num(r.get('number') or r.get('id') or '(unnamed order)')}: {cell(r['reason'])}" for r in issues]
                 lines += ["", "### Age-based exception rows", ""]
         if not rows:
             lines += [f"None{' (' + sec['note'] + ')' if sec.get('note') else ''}.", ""]
@@ -719,8 +742,8 @@ def to_markdown(report):
             lines += ["| Order | Customer | Date | Age (days) | Invoiced | Delivered | Total | |",
                       "|---|---|---|---:|---|---|---:|---|"]
             for r in rows:
-                lines.append(f"| {cell(r['number'])} | {cell(r['customer'])} | {cell(r['order_date'])} | {r['age_days']} | "
-                             f"{cell(r['invoiced_status'])} | {cell(r['delivered_status'])} | {_money(r['grand_total'])} {cell(_cur(r))} | "
+                lines.append(f"| {_num(r['number'])} | {_name(r['customer'])} | {cell(r['order_date'])} | {r['age_days']} | "
+                             f"{cell(r['invoiced_status'])} | {cell(r['delivered_status'], REF_WIDTH)} | {_money(r['grand_total'])} {cell(_cur(r))} | "
                              f"{'fixture' if r['fixture'] else ''} |")
         else:
             lines += _payment_tables(sec)
