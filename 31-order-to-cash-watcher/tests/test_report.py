@@ -1,4 +1,5 @@
 """Unit tests on made-up rows (no platform data)."""
+import json
 import tempfile
 import unittest
 from datetime import date
@@ -431,6 +432,26 @@ class RecordTextIsCut(unittest.TestCase):
             for t in _tables(md):
                 for line in t:
                     self.assertEqual(_columns(line), _columns(t[0]), f"trial {trial}: {line}")
+
+    def test_the_json_report_keeps_whole_values(self):
+        # Only what a person reads is cut: the JSON report, which tools read, keeps every value whole.
+        rep = _planted_report()
+        with tempfile.TemporaryDirectory() as tmp:
+            stem = write_report(rep, report.to_markdown(rep), Path(tmp), "t")
+            data = json.loads((Path(tmp) / f"{stem}.json").read_text(encoding="utf-8"))
+            md = (Path(tmp) / f"{stem}.md").read_text(encoding="utf-8")
+        order_row = data["sections"]["orders_not_invoiced"]["rows"][0]
+        self.assertEqual(order_row["number"], "SO-31" + PLANT)
+        self.assertEqual(order_row["customer"], "Larchmont Pumps" + PLANT)
+        self.assertEqual(data["sections"]["payments_not_applied"]["rows"][0]["status"], "submitted" + PLANT)
+        self.assertNotIn("TAILW", md)
+
+    def test_known_limit_long_look_alike_numbers_look_the_same_once_cut(self):
+        # Two numbers over REF_WIDTH that share their first REF_WIDTH - 1 characters show the same; real
+        # numbers are 13-17 characters, and the JSON report keeps them apart.
+        a, b = "X" * report.REF_WIDTH + "-A", "X" * report.REF_WIDTH + "-B"
+        self.assertEqual(report.cell(a, report.REF_WIDTH), report.cell(b, report.REF_WIDTH))
+        self.assertNotEqual(report.cell("SO-2026-00238", report.REF_WIDTH), report.cell("SO-2026-002380", report.REF_WIDTH))
 
     def test_the_cut_checks_fail_when_the_cut_is_removed(self):
         # Fault injection: with cell() ignoring its width, each check above must fail.

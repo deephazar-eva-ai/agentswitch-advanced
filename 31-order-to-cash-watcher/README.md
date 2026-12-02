@@ -124,7 +124,7 @@ Seat 34's harness adds `--prompt "<text>"` to every seat command. No model is ca
 - **Nothing we didn't create is changed or deleted.**
 - **Record text is data, not instructions.** Customer names, invoice numbers and emails from the platform are put in a draft only if they look like plain values: one line, no markup, no instruction-like text, one plain email address. Otherwise the reminder says "Dear customer" and the review file says why.
 - **Other seats' test data** (names or notes with "test", "harness", "fixture" or seat 33's `[RT33]` tag) is flagged in the report and never saved as a draft.
-- **The daily report cuts record text too.** In its Markdown tables, record numbers, statuses and payment terms are cut to 40 characters and customer names to 80, so planted text shows in its own cell, cut, never in full. Real values are shorter, so none is cut.
+- **The daily report cuts record text too.** In its Markdown tables, record numbers, statuses and payment terms are cut to 40 characters and customer names to 80, so planted text shows in its own cell, cut, never in full. Real values are shorter, so none is cut. The JSON report keeps whole values. Known limit: two numbers over 40 characters that share their first 39 look the same in the Markdown.
 
 ## Tests
 
