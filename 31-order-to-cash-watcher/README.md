@@ -143,7 +143,7 @@ Seat 34's harness adds `--prompt "<text>"` to every seat command. No model is ca
 ## Bug list
 
 - **Platform bugs** we reported, in the course format: [findings/](findings/). Both are closed.
-- **Bugs in our own code**, from two read-only bug hunts (12 and 19 Nov): the table in [PLAN.md](PLAN.md#bug-list).
+- **Bugs in our own code**, from two read-only bug hunts (12 and 19 Nov) and the follow-ups to seat 33's O01 cases (2 Dec): the table in [PLAN.md](PLAN.md#bug-list).
 
 ## Demo
 

@@ -10,6 +10,10 @@ python3 -m unittest discover -s tests -t . -v
 
 The report reads `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN`. It never logs in or creates a
 platform record. Without `--out` it prints Markdown; with it, it writes UTF-8 JSON and Markdown.
+In the Markdown, record numbers, statuses and payment terms are cut to 40 characters and customer names to 80
+(#86); the JSON keeps whole values, apart from masked secrets. Secrets in the environment are shown as `***` in
+every output (#87). Known limit: two numbers over 40 characters that share their first 39 look the same in the
+Markdown; the JSON keeps them apart. Real numbers are 13–17 characters, so none is cut.
 Use an explicit date for reproducible checks. `--days` / `O2C_DAYS` must be a nonnegative integer.
 
 Orders qualify when submitted, unbilled or partially invoiced, and strictly more than N days old
