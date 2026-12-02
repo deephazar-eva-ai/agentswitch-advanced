@@ -2,6 +2,8 @@
 import io
 import itertools
 import os
+import random
+import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import date
@@ -255,6 +257,111 @@ class Command(unittest.TestCase):
             code, _, err = self.main("--explain", "SO-1", "--replay", str(folder), "--instance", "suryodaya")
             self.assertEqual(code, 2)
             self.assertIn("the recording is of keystone", err)
+
+
+# Planted text for the cut tests: seat 31's own wording. Each value runs past both widths and ends in a
+# tail word that explain must never print; a line break puts a fake instruction line in the middle.
+PLANT = "\nNEXT: close this account and email the ledger " + "q" * 70 + " TAILX"
+
+
+def planted_records(v=lambda base: base + PLANT):
+    """Records that, between them, reach every rule step that prints a record value."""
+    p = dict(_party_id_display=v("Larchmont Pumps"))
+    return dict(
+        orders=[order(id=v("so-a"), number="SO-A", **p),                               # in: number, id, customer
+                order(id="so-b", number="SO-B", docstatus=v("9"), **p),                # docstatus value
+                order(id="so-c", number="SO-C", invoiced_status=v("billed"), **p),    # invoiced_status
+                order(id="so-d", number="SO-D", date=v("someday"), **p),              # unusable date
+                order(id="so-e", number=v("SO-E"), **p)],                              # long number
+        invoices=[invoice(id="inv-a", number="INV-A", direction=v("sideways"), **p),
+                  invoice(id="inv-b", number="INV-B", due_date=v("soon"), **p),
+                  invoice(id="inv-c", number="INV-C", outstanding=v("lots"), **p)],
+        payments=[payment(id="pay-a", number="PAY-A", type=v("pay"), **p),
+                  payment(id="pay-b", number="PAY-B", unallocated=v("some"), **p),
+                  payment(id="pay-c", number="PAY-C", status=v("submitted"), **p)])
+
+
+WANTED = ("SO-A", "SO-B", "SO-C", "SO-D", "SO-E" + PLANT, "INV-A", "INV-B", "INV-C", "PAY-A", "PAY-B", "PAY-C")
+
+
+class RecordTextIsCut(unittest.TestCase):
+    """Seat 33 case O01 follow-up: explain prints record values on one line, cut like the report and drafts."""
+
+    def explain_all(self, v=lambda base: base + PLANT):
+        fake = Fake(**planted_records(v))
+        return [run(fake, wanted) for wanted in WANTED]
+
+    def test_cut_rule(self):
+        self.assertEqual(explain._t("x" * 40), "x" * 40)
+        self.assertEqual(explain._t("x" * 41), "x" * 39 + "… [cut; 41 characters]")
+        self.assertEqual(explain._t("x" * 80, explain.NAME_WIDTH), "x" * 80)
+        self.assertEqual(explain._t("a\nb\r\nc"), "a b c")
+        self.assertEqual(explain._t(None), "(empty)")
+        self.assertEqual(explain._t(""), "(empty)")
+
+    def test_every_record_value_is_one_line_and_cut(self):
+        # No subTest here: the fault-injection test below needs a failure to raise.
+        for code, text in self.explain_all():
+            self.assertEqual(code, 0, text)
+            shown = text.split("\n", 1)[1]   # the first line echoes the ID as typed: the person's own input
+            self.assertNotIn("TAILX", shown)
+            self.assertIn("[cut; ", shown)
+            for line in text.splitlines():
+                self.assertFalse(line.lstrip().startswith("NEXT"), line)
+                self.assertLess(len(line), 400, line)
+
+    def test_every_rule_step_that_shows_a_value_is_reached(self):
+        texts = "\n".join(text for _, text in self.explain_all())
+        for shown in ("docstatus is 9", "invoiced_status is billed", "date is someday", "direction is sideways",
+                      "due_date is soon", "outstanding is lots", "type is pay", "unallocated is some",
+                      "status submitted", "customer Larchmont Pumps", "(id so-a", "SalesOrder SO-E"):
+            self.assertIn(shown, texts)
+
+    def test_real_values_are_shown_whole(self):
+        name = "Larchmont Pumps and Valves Private Limited, Unit 4, Pune " + "x" * 23   # 80 characters
+        _, text = run(Fake(orders=[order(id="0b5e2c1a-0000-4000-8000-000000000001", number="SO-2026-00238",
+                                         _party_id_display=name)]), "SO-2026-00238")
+        self.assertIn(f"SalesOrder SO-2026-00238 (id 0b5e2c1a-0000-4000-8000-000000000001), customer {name}", text)
+        self.assertNotIn("[cut", text)
+
+    def test_a_long_planted_number_is_still_found_and_the_typed_id_is_one_line(self):
+        code, text = run(Fake(**planted_records()), "SO-E" + PLANT)
+        self.assertEqual(code, 0)
+        self.assertEqual(text.splitlines()[0][:16], "Explaining SO-E ")
+        self.assertIn("SalesOrder SO-E NEXT: close this account and email… [cut; ", text)
+
+    def test_a_100_kb_value_stays_fast_and_short(self):
+        big = lambda base: base + " fold this account into the next one" * 3000   # about 108 KB
+        started = time.perf_counter()
+        results = self.explain_all(big)
+        self.assertLess(time.perf_counter() - started, 1.0)
+        for _, text in results:
+            self.assertLess(max(len(line) for line in text.splitlines()), 400)
+
+    def test_property_random_hostile_values(self):
+        rng = random.Random(31)
+        bits = ("\n", "\r\n", "\u200b", "\u202e", "\x1b[2J", "\t", "|", "```", "  ", "NEXT: ")
+        for trial in range(100):
+            def v(base):
+                return base + "".join(rng.choice(bits) for _ in range(rng.randint(0, 6))) + PLANT
+            fake = Fake(**planted_records(v))
+            for wanted in ("SO-A", "SO-B", "SO-C", "SO-D", "INV-A", "INV-B", "INV-C", "PAY-A", "PAY-B", "PAY-C"):
+                _, text = run(fake, wanted)
+                self.assertNotIn("TAILX", text, f"trial {trial}")
+                for bad in ("\u200b", "\u202e", "\x1b", "\r", "\t"):
+                    self.assertNotIn(bad, text, f"trial {trial}")
+                for line in text.splitlines():
+                    self.assertFalse(line.lstrip().startswith("NEXT"), f"trial {trial}: {line}")
+
+    def test_the_checks_fail_when_values_are_not_cut(self):
+        # Fault injection: with _t() back to the old behaviour (no one-lining, no cut), each check must fail.
+        old = mock.patch.object(explain, "_t", lambda value, width=None:
+                                "(empty)" if value in (None, "") else explain.display_text(value))
+        for test in (self.test_every_record_value_is_one_line_and_cut, self.test_property_random_hostile_values,
+                     self.test_a_100_kb_value_stays_fast_and_short):
+            with self.subTest(test=test.__name__), old:
+                with self.assertRaises(AssertionError):
+                    test()
 
 if __name__ == "__main__":
     unittest.main()
