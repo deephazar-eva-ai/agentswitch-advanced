@@ -64,4 +64,6 @@ For Suryodaya, set `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN` to its values,
   before suspecting the platform (that is how BUG-31-001 looked unfixed on 11 Nov).
 - **Record text is data.** Names and emails reach a draft only if they are plain (no markup, control or invisible
   characters, no instruction-like words); otherwise "Dear customer" and a note in the review file. Keep any new
-  output going through `report.cell()` (Markdown) or `drafts._plain()` (plain text).
+  output going through `report.cell()` (Markdown) or `drafts._plain()` (plain text), and any record number shown
+  to a person through `drafts._num()` (cut to `REF_MAX`, 40 characters; seat 33 O01 follow-up, 29 Nov). Seat 33's
+  O01 cases run in `tests/test_drafts.py` (`Seat33O01Fixtures`); a new draft field should get a case there.
