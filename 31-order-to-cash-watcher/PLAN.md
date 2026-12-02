@@ -27,6 +27,19 @@ From the instructor's Seat 31 brief in the seat group chat:
 | 20 Dec 2026 | Integration run | Run the report and drafts alongside the other seats on a copy | Planned |
 | 31 Dec 2026 | Final | Definition of done met | Planned |
 
+## Status (2 Dec 2026)
+
+**Pull requests since 26 Nov** (seat 33 O01 follow-ups)
+
+| PR | Topic | Owner | State |
+|---|---|---|---|
+| #77 | Seat 33's O01 cases as tests (in our own words); record numbers and payment status cut in the drafts | Deepak | Open: reworded and squashed after the review of 2 Dec; waiting for the reviewer |
+| #86 | The daily report cuts record text like the drafts (bug C3) | Deepak | Merged 2 Dec |
+| #87 | Secrets are masked on every output path (bug E7) | Deepak | Merged 2 Dec |
+| #88 | `--explain` shows record values on one line and cut (bug C4) | Deepak | Merged 2 Dec |
+
+All 653 offline tests pass on `main` after the merges. The 26 Nov status below is kept as it was.
+
 ## Status (26 Nov 2026)
 
 **Pull requests**
@@ -140,7 +153,7 @@ One file per finding in `findings/`, in the course format (`BUG_REPORT_FORMAT.md
 | [BUG-31-002](findings/BUG-31-002.md) | Login `team31a` has no mailbox, so reminder drafts cannot be saved | Both | Medium | Closed | Fixed by the instructor (10 Nov); verified 11 Nov: one mailbox per system |
 
 ### Bugs in our own code
-B1–B6: read-only bug hunt of 12 Nov (code and both systems); C1–C2: second bug hunt of 19 Nov (seat 31 and the seats that use its output); D1–D7: corner-case hunt of 19 Nov (fuzzing, fault injection, races); E1–E6: extreme-case hunt and stress test of 20 Nov (8,000 fuzz runs with hostile values on a fake platform, bad settings, 200,000-row paging with server errors and records changing mid-read; no live calls). The platform itself came out clean every time. Paging and retries held up under stress; the report scales linearly. G1–G4: wrap-up review of 20 Nov (code reading and branch coverage, now 97%). F1: live test of 20 Nov: synthetic scenarios on a local replica of each system (snapshot read only; 44 checks each, all pass), then task 9 and `--create` live on our own mailbox, with the drafts we created deleted afterwards. H1: found while adding the harness file for the official run (#82, 30 Nov).
+B1–B6: read-only bug hunt of 12 Nov (code and both systems); C1–C2: second bug hunt of 19 Nov (seat 31 and the seats that use its output); C3–C4 and E7: follow-ups of 2 Dec to seat 33's O01 cases and a check against the engineering playbook (#86, #87, #88); D1–D7: corner-case hunt of 19 Nov (fuzzing, fault injection, races); E1–E6: extreme-case hunt and stress test of 20 Nov (8,000 fuzz runs with hostile values on a fake platform, bad settings, 200,000-row paging with server errors and records changing mid-read; no live calls). The platform itself came out clean every time. Paging and retries held up under stress; the report scales linearly. G1–G4: wrap-up review of 20 Nov (code reading and branch coverage, now 97%). F1: live test of 20 Nov: synthetic scenarios on a local replica of each system (snapshot read only; 44 checks each, all pass), then task 9 and `--create` live on our own mailbox, with the drafts we created deleted afterwards. H1: found while adding the harness file for the official run (#82, 30 Nov).
 
 | ID | Bug | Severity | Owner | Status | Resolution |
 |---|---|---|---|---|---|

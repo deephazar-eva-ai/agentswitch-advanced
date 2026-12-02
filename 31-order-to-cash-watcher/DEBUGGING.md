@@ -89,6 +89,7 @@ python3 -m o2c.suite --replay reports/recordings/keystone-<date> --debug
 - If the code now asks for something the recorded run didn't, replay stops with `replay: no recorded reply for …`. Record a new run.
 - `--agent` can't be combined with `--record` or `--replay`: the agent runs as a separate process that talks to the platform itself.
 - A recording holds customer records. `--record` refuses any folder git would track, so keep recordings under `reports/` (gitignored), and delete them when they're no longer needed.
+- A secret that record text quotes is written as `***` in recordings, `results.json` and every other output (#87). The records themselves are still customer data.
 
 ## 5. What a run leaves behind
 

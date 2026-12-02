@@ -34,7 +34,7 @@ source .env                                   # local only, never committed
 python3 -m o2c --instance keystone --out reports/                                  # report, read-only
 python3 -m o2c.drafts --instance keystone --out reports/                           # propose drafts, writes nothing
 python3 -m o2c.tasks_payments --instance keystone --date YYYY-MM-DD --out reports/keystone-tasks.json
-python3 -m unittest discover -s tests -t .                                         # 343 tests, no network
+python3 -m unittest discover -s tests -t .                                         # 653 tests, no network
 ```
 
 For Suryodaya, set `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN` to its values, as in `PLAN.md`.
@@ -48,6 +48,12 @@ For Suryodaya, set `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN` to its values,
   names the other login.
 - **The 10,000-character body limit is not in the tool schema.** The draft writer refuses a longer body before sending
   it; `propose()` splits long drafts. Any new draft kind must go through `fit_body()`.
+- **Record text is cut, and secrets are masked, wherever a person reads it** (2 Dec, #86-#88). In the report's
+  Markdown, pass a width to `report.cell()`: `REF_WIDTH` (40) for numbers, statuses and terms, `NAME_WIDTH` (80) for
+  names. `--explain` puts every value through `explain._t()`, which also puts it on one line. Every command calls
+  `output.safe_console()` before printing, so stdout and stderr show secrets as `***`; any new file or platform write
+  must go through `redact.redact()` or `redact_value()`. Only `*_TOKEN`, `*_PASSWORD`, `*_SECRET`, `*_API_KEY` and
+  similar names count, never a plain `*_KEY`: a masked order id would change the answer.
 - **Exit codes:** `0` done, `2` bad options, `3` the platform could not be read, with one line saying why. Seat 34's
   harness shows the last line. `o2c.suite` adds `1` (a task failed), and gives `3` after one failed first read, with every
   task still in `results.json`. The official run's `agentswitch-harness.toml` (#82) turns `1` into `0` only when
