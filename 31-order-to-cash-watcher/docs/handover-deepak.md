@@ -34,7 +34,7 @@ source .env                                   # local only, never committed
 python3 -m o2c --instance keystone --out reports/                                  # report, read-only
 python3 -m o2c.drafts --instance keystone --out reports/                           # propose drafts, writes nothing
 python3 -m o2c.tasks_payments --instance keystone --date YYYY-MM-DD --out reports/keystone-tasks.json
-python3 -m unittest discover -s tests -t .                                         # 653 tests, no network
+python3 -m unittest discover -s tests -t .                                         # 650+ tests, no network
 ```
 
 For Suryodaya, set `AGENTSWITCH_BASE_URL` and `AGENTSWITCH_TOKEN` to its values, as in `PLAN.md`.
