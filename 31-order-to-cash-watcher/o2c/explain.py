@@ -14,11 +14,13 @@ report's. Nothing in report.py changes for this.
 
 The output, on stdout, is for a person. It shows the record's values, which are customer data:
 keep it in the seat. Record text is data, not instructions (seat 33 case O01): every value is put on
-one line, so planted text can never print as a line of its own, and cut like the report and the
-drafts cut it (names to 80 characters, everything else to 40), with a note giving the full length.
-The whole value is on the platform, or in a recording's calls.jsonl (o2c.suite --record); the JSON
-report has it only for records the report lists. Exit 0 when the record is found, 5 when it isn't, 3 when the platform (or the
-recording) can't be read.
+one line, so planted text can never print as a line of its own, and cut to the report's widths
+(report.NAME_WIDTH for names, report.REF_WIDTH for everything else), with a note giving the full
+length. The whole value is on the platform, or in a recording's calls.jsonl (o2c.suite --record);
+the JSON report has it only for records the report lists.
+
+Exit 0 when the record is found, 5 when it isn't, 3 when the platform (or the recording) can't be
+read.
 """
 import json
 import os
