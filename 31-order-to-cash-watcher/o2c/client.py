@@ -17,6 +17,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import debug
+from .redact import redact_value
 from .values import display_text, reject_json_constant
 
 READ_SUFFIXES = (".list", ".get")
@@ -388,7 +389,8 @@ class RecordingClient(Client):
     def _append(self, entry):
         fd = os.open(self._calls, os.O_WRONLY | os.O_APPEND | _NOFOLLOW)     # created in __init__
         with os.fdopen(fd, "a", encoding="utf-8") as f:
-            f.write(json.dumps(entry, ensure_ascii=False, allow_nan=False) + "\n")
+            # A recording is shared to reproduce a bug: no secret a record quotes goes in it.
+            f.write(json.dumps(redact_value(entry), ensure_ascii=False, allow_nan=False) + "\n")
 
 
 class ReplayClient(Client):

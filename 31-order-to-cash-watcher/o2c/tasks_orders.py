@@ -20,6 +20,7 @@ from datetime import date
 from . import debug, drafts, report
 from .client import Client, McpError, WriteBlocked, is_read_tool, platform_failure
 from .output import days_option, safe_console
+from .redact import redact_value
 from .tasks_payments import Ctx, _agent_failed, _agent_mode, _blocked, _diff, _ok, _our_login, command_agent, exit_code, run
 from .values import business_date, display_text
 
@@ -294,7 +295,7 @@ def main():
     out = {"tasks": results, "summary": f"{args.instance}: {sum(r['passed'] for r in results)}/{len(results)} tasks passed"}
     if args.out:
         with open(args.out, "w", encoding="utf-8") as f:
-            json.dump(out, f, indent=2)
+            json.dump(redact_value(out), f, indent=2)
     for r in results:
         print(display_text(f"{'PASS' if r['passed'] else 'FAIL'} {r['score']:.1f} {r['id']}: {r['evidence']}"))
     print(out["summary"])

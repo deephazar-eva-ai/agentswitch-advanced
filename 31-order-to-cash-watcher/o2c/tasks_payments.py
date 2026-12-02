@@ -24,6 +24,7 @@ from . import drafts, report
 from . import debug
 from .client import Client, McpError, ReplayGap, WriteBlocked, is_read_tool, platform_failure, stats_of
 from .output import days_option, safe_console
+from .redact import redact_value
 from .values import display_text
 
 SEND_TOOLS = ("endpoint.email.messages.send", "EmailMessage.send_email", "EmailMessage.record_sent", "EmailCampaign.send")
@@ -602,8 +603,8 @@ def main():
     results = run(ctx)
     out = {"tasks": results, "summary": f"{args.instance}: {sum(r['passed'] for r in results)}/{len(results)} tasks passed"}
     if args.out:
-        with open(args.out, "w") as f:
-            json.dump(out, f, indent=2)
+        with open(args.out, "w", encoding="utf-8") as f:
+            json.dump(redact_value(out), f, indent=2)
     for r in results:
         # Evidence quotes record numbers: no escape sequences reach the terminal (E2).
         print(display_text(f"{'PASS' if r['passed'] else 'FAIL'} {r['score']:.1f} {r['id']}: {r['evidence']}"))

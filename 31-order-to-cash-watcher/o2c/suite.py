@@ -51,6 +51,7 @@ from pathlib import Path
 from . import debug, report, tasks_orders, tasks_payments
 from .client import Client, McpError, RecordingClient, ReplayClient, platform_failure, stats_of
 from .output import days_option, safe_console
+from .redact import redact_value
 from .tasks_payments import Ctx, command_agent, exit_code, run
 from .values import display_text
 
@@ -105,7 +106,7 @@ def write_results(path, payload):
     """Write `results.json` as UTF-8, refusing NaN/Infinity."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    encoded = json.dumps(payload, indent=2, allow_nan=False)
+    encoded = json.dumps(redact_value(payload), indent=2, allow_nan=False)   # evidence quotes record text
     target.write_text(encoded, encoding="utf-8")
 
 
