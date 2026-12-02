@@ -9,7 +9,10 @@ files, results.json, recordings, and the arguments of the one write we make (a d
 
 Secrets are the values of every secret-named variable in the environment, whether or not this
 run uses it: seat 31's .env exports a token for each system (TOKEN, AGENTSWITCH_TOKEN), and a run
-uses one. They are read at each write, so a token loaded or refreshed mid-run is covered.
+uses one. Only clearly secret names count (see _SECRET_NAME): a broad rule would mask ordinary
+values, and a masked order id would silently change the answer. File writes and drafts read the
+environment at each write; stdout and stderr read it once, when wrapped at the start of a command
+(seat 31 never changes its environment mid-run), so printing thousands of lines stays fast.
 
 A value shorter than MIN_SECRET_LENGTH is not treated as a secret: replacing every "ab" would
 garble the output, and no real token, key or password is that short. Longest first, so a secret
@@ -20,8 +23,11 @@ import re
 
 STARS = "***"
 MIN_SECRET_LENGTH = 8
-# TOKEN, AGENTSWITCH_TOKEN, AS_TOKEN, O2C_PASSWORD, OPENAI_API_KEY, EA_LLM_KEY, ..._SECRET.
-_SECRET_NAME = re.compile(r"(?:^|_)(?:TOKEN|PASSWORD|PASSWD|SECRET|KEY)$", re.IGNORECASE)
+# TOKEN, AGENTSWITCH_TOKEN, AS_TOKEN, O2C_PASSWORD, CLIENT_SECRET, OPENAI_API_KEY, AWS_ACCESS_KEY,
+# EA_LLM_KEY. Not a bare *_KEY: SORT_KEY or PRIMARY_KEY hold ordinary values, and masking one could
+# change an order id in the answer.
+_SECRET_NAME = re.compile(r"(?:^|_)(?:TOKEN|PASSWORD|PASSWD|SECRET|API_KEY|ACCESS_KEY|PRIVATE_KEY|LLM_KEY)$",
+                          re.IGNORECASE)
 
 
 def is_secret_var(name):
@@ -68,15 +74,21 @@ class RedactingStream:
     """A text stream (stdout, stderr) that writes every piece with secrets replaced.
 
     Each write is redacted as a whole: print() writes each argument in one piece, so a secret
-    that arrives as one value is always caught. Everything else (encoding, flush, isatty,
-    reconfigure, fileno) is the wrapped stream's.
+    that arrives as one value is always caught; one split across two separate writes would not
+    be (nothing in seat 31 writes that way). The secrets are read once, here. Everything else
+    (encoding, flush, isatty, reconfigure, fileno) is the wrapped stream's.
     """
 
     def __init__(self, stream):
         self._stream = stream
+        self._secrets = _ordered(secrets_from_env())
 
     def write(self, text):
-        self._stream.write(redact(text))
+        text = "" if text is None else str(text)
+        out = text
+        for secret in self._secrets:
+            out = out.replace(secret, STARS)
+        self._stream.write(out)
         return len(text)
 
     def writelines(self, lines):

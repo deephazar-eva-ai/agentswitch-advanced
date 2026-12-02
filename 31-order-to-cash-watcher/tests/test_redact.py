@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -31,10 +32,12 @@ SECRETS_ENV = {"AGENTSWITCH_TOKEN": TOKEN, "TOKEN": OTHER}
 class SecretNames(unittest.TestCase):
     def test_secret_named_variables(self):
         for name in ("TOKEN", "AGENTSWITCH_TOKEN", "AS_TOKEN", "AGENTSWITCH_KEYSTONE_TOKEN", "O2C_PASSWORD",
-                     "OPENAI_API_KEY", "EA_LLM_KEY", "CLIENT_SECRET", "agentswitch_token"):
+                     "OPENAI_API_KEY", "EA_LLM_KEY", "AWS_ACCESS_KEY", "SSH_PRIVATE_KEY", "CLIENT_SECRET",
+                     "agentswitch_token"):
             self.assertTrue(r.is_secret_var(name), name)
+        # Ordinary names that end like a secret: masking their values could change an order id in the answer.
         for name in ("AGENTSWITCH_BASE_URL", "AGENTSWITCH_INSTANCE", "AGENTSWITCH_RUN_ID", "O2C_DAYS", "PWD",
-                     "MONKEY", "TOKENS", "KEYSTONE_URL", "PATH"):
+                     "MONKEY", "TOKENS", "KEYSTONE_URL", "PATH", "SORT_KEY", "PRIMARY_KEY", "CACHE_KEY", "KEY"):
             self.assertFalse(r.is_secret_var(name), name)
 
     def test_values_come_from_every_secret_variable_used_or_not(self):
@@ -88,6 +91,26 @@ class Streams(unittest.TestCase):
             self.assertIs(sys.stdout.getvalue.__self__, out)         # everything else is the stream's
         self.assertEqual(out.getvalue(), "name: Larchmont *** Pumps *** Ltd ***\n***")
         self.assertEqual(err.getvalue(), "error: ***\n")
+
+    def test_20000_lines_stay_fast(self):
+        # Latency guard (playbook 20): the wrapper reads the secrets once, not at every write.
+        sink = io.StringIO()
+        with mock.patch.dict(os.environ, SECRETS_ENV):
+            stream = r.RedactingStream(sink)
+            started = time.perf_counter()
+            for i in range(20000):
+                print(uuid(i), file=stream)
+            elapsed = time.perf_counter() - started
+        self.assertLess(elapsed, 1.0)
+        self.assertEqual(len(sink.getvalue().splitlines()), 20000)
+
+    def test_the_stream_checks_fail_when_redaction_is_off(self):
+        # Fault injection: with no secrets found, each stream check must fail.
+        for test in (self.test_safe_console_wraps_stdout_and_stderr_once,
+                     self.test_a_platform_failure_line_quoting_a_token_is_masked):
+            with self.subTest(test=test.__name__), mock.patch.object(r, "secrets_from_env", lambda env=None: set()):
+                with self.assertRaises(AssertionError):
+                    test()
 
     def test_a_platform_failure_line_quoting_a_token_is_masked(self):
         err = io.StringIO()
@@ -188,10 +211,10 @@ class EndToEnd(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
-    def run_seat(self, module, *args):
+    def run_seat(self, module, *args, env_extra=None):
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/tmp"),
                "AGENTSWITCH_BASE_URL": self.platform.url, "AGENTSWITCH_INSTANCE": "synthetic",
-               "PYTHONPATH": str(SEAT), **SECRETS_ENV}
+               "PYTHONPATH": str(SEAT), **SECRETS_ENV, **(env_extra or {})}
         p = subprocess.run([sys.executable, "-m", module, "--date", "2026-11-15", *args], cwd=SEAT, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
         return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
@@ -219,6 +242,18 @@ class EndToEnd(unittest.TestCase):
             self.assert_clean(text, f.name)
             self.assertIn("Larchmont *** Pumps *** Ltd", text)
         json.loads(files[0].read_text(encoding="utf-8"))
+
+    def test_ordinary_variables_never_change_the_answer(self):
+        # Silent wrong answer (playbook 6): a variable that only ends like a secret, holding an order id,
+        # must not mask that id in the ID list or the AGENT_RESULT answer the harness grades.
+        code, out, err = self.run_seat("o2c", "--prompt", "",
+                                       env_extra={"SORT_KEY": uuid(1), "PRIMARY_KEY": uuid(2)})
+        self.assertEqual(code, 0, err)
+        lines = out.splitlines()
+        self.assertEqual(lines[:2], [uuid(1), uuid(2)])
+        result = json.loads(lines[-1][len("AGENT_RESULT "):])
+        self.assertEqual(result["answer"]["orders_not_invoiced"], [uuid(1), uuid(2)])
+        self.assert_clean(out + err, "stdout and stderr")
 
     def test_drafts_review_files(self):
         out_dir = Path(self.tmp.name) / "drafts"
