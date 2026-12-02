@@ -13,7 +13,11 @@ disagree. If the rule-by-rule walk ever reaches a different verdict, explain say
 report's. Nothing in report.py changes for this.
 
 The output, on stdout, is for a person. It shows the record's values, which are customer data:
-keep it in the seat. Exit 0 when the record is found, 5 when it isn't, 3 when the platform (or the
+keep it in the seat. Record text is data, not instructions (seat 33 case O01): every value is put on
+one line, so planted text can never print as a line of its own, and cut like the report and the
+drafts cut it (names to 80 characters, everything else to 40), with a note giving the full length.
+The whole value is on the platform, or in a recording's calls.jsonl (o2c.suite --record); the JSON
+report has it only for records the report lists. Exit 0 when the record is found, 5 when it isn't, 3 when the platform (or the
 recording) can't be read.
 """
 import json
@@ -40,8 +44,25 @@ SECTIONS = {"SalesOrder": "1, orders not invoiced", "Invoice": "2, invoices over
             "Payment": "3, payments not applied"}
 
 
-def _t(value):
-    return "(empty)" if value in (None, "") else display_text(value)
+# The same widths as the report (#86, report.REF_WIDTH and NAME_WIDTH) and the drafts (#77,
+# drafts.REF_MAX and NAME_MAX). Real values are shorter, so none is cut.
+REF_WIDTH = 40    # ids, record numbers, statuses, raw dates and amounts
+NAME_WIDTH = 80   # customer names
+
+
+def _line(value):
+    """The ID a person typed, on one line (not cut: it is their own input)."""
+    return " ".join(display_text(value).split())
+
+
+def _t(value, width=REF_WIDTH):
+    """A record value on one line, cut to `width` with a note giving its full length; "(empty)" if blank."""
+    if value in (None, ""):
+        return "(empty)"
+    text = " ".join(display_text(value).split())
+    if len(text) <= width:
+        return text
+    return f"{text[:width - 1]}… [cut; {len(text)} characters]"
 
 
 def _docstatus(value):
@@ -195,7 +216,7 @@ def describe(entity, record, how, report_date, days, currencies):
     verdict, row = report_verdict(entity, record, report_date, days)
     code, source = report.resolve_currency(record.get("currency_code"), record.get("party_id"),
                                            record.get("company_id"), currencies)
-    lines = [f"{entity} {_t(record.get('number'))} (id {_t(record.get('id'))}), customer {_t(record.get('_party_id_display'))}",
+    lines = [f"{entity} {_t(record.get('number'))} (id {_t(record.get('id'))}), customer {_t(record.get('_party_id_display'), NAME_WIDTH)}",
              f"  {how}",
              f"  Section {SECTIONS[entity]}: {verdict.upper()}"]
     lines += [f"    {'yes' if held else 'NO '}  {text}" for held, text in steps]
@@ -230,11 +251,11 @@ def run(client, wanted, report_date, days, out=None):
     names = client.tool_names()
     currencies = report.currency_context(client, names)
     found, notes = find(client, wanted, names)
-    print(f"Explaining {display_text(wanted)}: report date {report_date}, N = {days} days", file=out)
+    print(f"Explaining {_line(wanted)}: report date {report_date}, N = {days} days", file=out)
     for note in notes:
         print(f"  note: {note}", file=out)
     if not found:
-        print(f"  {display_text(wanted)} is not the id or number of any order, invoice or payment this login can read",
+        print(f"  {_line(wanted)} is not the id or number of any order, invoice or payment this login can read",
               file=out)
         return EXIT_NOT_FOUND
     for entity, record, how in found:
