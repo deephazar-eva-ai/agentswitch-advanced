@@ -6,6 +6,7 @@ import re
 import shutil
 import tempfile
 
+from .redact import RedactingStream, redact
 from .values import business_date, DATE
 
 
@@ -25,7 +26,11 @@ def days_option(value):
 def safe_console():
     """Bug hunt D6 (19 Nov): on a console that isn't UTF-8 (e.g. Windows cp1252), a non-Latin
     customer name must not crash the report. Characters the console can't show become "?".
-    Files written with --out are always UTF-8 and unaffected."""
+    Files written with --out are always UTF-8 and unaffected.
+
+    Both streams are then wrapped so every secret in the environment is shown as *** (see
+    o2c/redact.py): every command calls this before it prints anything. Calling it again
+    doesn't wrap twice."""
     import sys
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
@@ -34,6 +39,10 @@ def safe_console():
                 reconfigure(errors="replace")
             except (ValueError, OSError):
                 pass
+    if not isinstance(sys.stdout, RedactingStream):
+        sys.stdout = RedactingStream(sys.stdout)
+    if not isinstance(sys.stderr, RedactingStream):
+        sys.stderr = RedactingStream(sys.stderr)
 
 
 # Exit codes: 0 the report was produced; 2 bad options (argparse); 3 the platform could not be
@@ -161,7 +170,7 @@ def write_pair(directory, stem, json_text, markdown_text):
         staged, backups = [], {}
         for target, content in zip(targets, (json_text, markdown_text)):
             path = staging / (target.name + ".new")
-            path.write_text(content, encoding="utf-8")
+            path.write_text(redact(content), encoding="utf-8")   # no secret in a report file
             staged.append(path)
             if target.exists():
                 backup = staging / (target.name + ".old")

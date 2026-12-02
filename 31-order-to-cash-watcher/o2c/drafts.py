@@ -31,6 +31,7 @@ from . import debug, matching, report
 from .client import Client, McpError, WriteBlocked, platform_failure, tool_result
 from .values import display_text, has_unsafe_text, money, money_sum, money_text
 from .output import days_option, instance_label, report_stem, safe_console, write_pair
+from .redact import redact_value
 
 DRAFT_TOOL = "EmailMessage.create"
 ACCOUNTS_PLACEHOLDER = "(accounts address: a person fills this in)"
@@ -492,6 +493,7 @@ class DraftWriter:
         self.client, self.mailbox = client, mailbox or {}
 
     def call(self, name, args):
+        args = redact_value(args)   # record text in a draft never carries a secret to the mailbox
         if name != DRAFT_TOOL:
             raise WriteBlocked(f"{name} refused: the draft writer can only call {DRAFT_TOOL}")
         if args.get("folder") != "drafts" or args.get("is_draft") is not True:
