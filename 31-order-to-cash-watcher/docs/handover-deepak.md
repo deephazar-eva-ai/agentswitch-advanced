@@ -12,8 +12,8 @@ record counts) stays in the gitignored `private/` folder, as everywhere in this 
 | Payment matching (suggestions only) | `o2c/matching.py` | Matched by payment id; "same amount" needs a known, equal currency |
 | Reminder drafts | `o2c/drafts.py` | Never sent. `--create` saves after a typed confirmation, skips drafts already waiting, splits anything over the platform's 10,000-character limit into numbered parts |
 | Suite tasks 5–10 and 12 | `o2c/tasks_payments.py` | Live: 5–8 and 12 pass on both systems; 9 passes when allowed to write; 10 scores 0.5 (see below) |
-| Bug hunts | `PLAN.md`, Bug list | B1–B5, C1–C2, D1–D7, E1–E6, F1, G1–G4: all fixed, each with a regression test |
-| Tests | `tests/` | 343 offline tests, no platform calls; branch coverage 97% |
+| Bug hunts | `PLAN.md`, Bug list | B1–B5, C1–C4, D1–D7, E1–E7, F1, G1–G4, H1: all fixed, each with a regression test |
+| Tests | `tests/` | 650+ offline tests, no platform calls; branch coverage 98% (2 Dec) |
 
 ## What is left, and whose it is
 
